@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { Faces, noFaces } from "./faces";
 import { takeOver } from "./handoff";
 import { loadProgress, saveProgress } from "./identity";
 import { captureStream, checkFile, convertCommand } from "./media";
@@ -11,12 +12,17 @@ export class HostSession extends Session {
   constructor(seat) {
     super(seat, {
       file: null, problem: null, playback: { paused: true, ended: false, time: 0, duration: 0, hasVideo: false, rate: 1 },
-      quality: "auto", viewersControl: false, resume: loadProgress(seat.code), peers: {},
+      quality: "auto", viewersControl: false, resume: loadProgress(seat.code), peers: {}, faces: noFaces,
     });
     this.peers = new Map();
     this.tracks = { video: null, audio: null };
     this.sharedStream = new MediaStream(); // one stream id keeps sound and picture in sync
     this.ticks = 0;
+    this.media = new Map(); // who has their camera or microphone on
+    this.faces = new Faces(this, {
+      send: (to, data) => sendJson(this.peers.get(to)?.channel, { t: "faces", from: seat.id, data }),
+      announce: (status) => this.setMedia(seat.id, status),
+    });
   }
 
   // ---------- local file ----------
@@ -151,7 +157,8 @@ export class HostSession extends Session {
   }
 
   onPoll(data, signals) {
-    this.set({ people: data.people });
+    for (const id of this.media.keys()) if (!data.people.some((p) => p.id === id)) this.media.delete(id);
+    this.set({ people: data.people.map((p) => ({ ...p, cam: false, mic: false, ...this.media.get(p.id) })) });
     const latest = new Map();
     for (const s of signals) if (s.kind === "ready") latest.set(s.from, s);
     for (const s of signals) {
@@ -257,13 +264,27 @@ export class HostSession extends Session {
     });
     this.set({ peers });
     const text = JSON.stringify(list);
-    if (text !== this.lastPeople) { this.lastPeople = text; this.broadcast({ t: "people", people: list }); }
+    if (text !== this.lastPeople) { this.lastPeople = text; this.broadcast({ t: "people", people: list }); this.faces.sync(list); }
+  }
+
+  setMedia(id, { cam, mic }) {
+    const status = { cam: cam === true, mic: mic === true };
+    this.media.set(id, status);
+    this.set({ people: this.state.people.map((p) => (p.id === id ? { ...p, ...status } : p)) });
+    this.publishPeople();
   }
 
   // Everything a viewer sends is checked here; the sender is known from the connection itself.
   onMessage(peer, message) {
     if (!message) return;
     const now = Date.now();
+    if (message.t === "faces") { // camera handshakes, passed on to whoever they are for
+      if (now - (peer.burstAt || 0) > 10_000) { peer.burstAt = now; peer.burst = 0; }
+      if (++peer.burst > 300 || typeof message.to !== "string") return;
+      if (message.to === this.seat.id) this.faces.onSignal(peer.id, message.data);
+      else sendJson(this.peers.get(message.to)?.channel, { t: "faces", from: peer.id, data: message.data });
+      return;
+    }
     peer.recent = peer.recent.filter((t) => now - t < 5000);
     if (peer.recent.length >= 12) return;
     peer.recent.push(now);
@@ -274,6 +295,7 @@ export class HostSession extends Session {
     if (message.t === "react" && REACTIONS.includes(message.emoji)) this.react(message.emoji, peer.name);
     if (message.t === "control" && this.state.viewersControl && ["play", "pause", "seek"].includes(message.action))
       this.control(message.action, message.value);
+    if (message.t === "media") this.setMedia(peer.id, message);
     if (message.t === "hello") { // sent once the viewer is ready to listen
       sendJson(peer.channel, { t: "people", people: JSON.parse(this.lastPeople || "[]") });
     }
@@ -317,6 +339,7 @@ export class HostSession extends Session {
 
   onTick() {
     this.ticks++;
+    this.faces.tick();
     if (this.ticks % 2 === 0) this.broadcastState(); // also tells viewers the host is alive
     if (this.ticks % 4 === 0) this.measure();
     if (this.video && this.state.file) {
@@ -341,6 +364,7 @@ export class HostSession extends Session {
 
   stop() {
     super.stop();
+    this.faces.stop();
     this.peers.forEach((peer) => peer.pc.close());
     this.peers.clear();
     if (this.url) URL.revokeObjectURL(this.url);

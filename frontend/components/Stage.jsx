@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCEPT, formatTime } from "@/lib/media";
 import { QUALITIES } from "@/lib/rtc";
+import { FaceButtons } from "./Faces";
 import { Icon, Menu, Spinner } from "./ui";
 
-export function HostStage({ video, session, state }) {
+export function HostStage({ video, session, state, full }) {
   const picker = useRef(null);
   const [dragging, setDragging] = useState(false);
   const { file, playback, problem, resume } = state;
@@ -12,7 +13,7 @@ export function HostStage({ video, session, state }) {
   const choose = (files) => { if (files?.[0]) session.openFile(files[0]); };
 
   return (
-    <Frame video={video} session={session} state={state} media={file && { title: file.name, ...playback }}
+    <Frame video={video} full={full} session={session} state={state} media={file && { title: file.name, ...playback }}
       canControl={Boolean(file)} onPick={() => picker.current.click()}
       dropProps={{
         onDragOver: (e) => { e.preventDefault(); setDragging(true); },
@@ -36,7 +37,7 @@ export function HostStage({ video, session, state }) {
   );
 }
 
-export function ViewerStage({ video, session, state }) {
+export function ViewerStage({ video, session, state, full }) {
   const [needsTap, setNeedsTap] = useState(false);
   const { stream, media, status, attempts, people } = state;
   const host = people.find((p) => p.role === "host")?.name ?? "the host";
@@ -65,7 +66,7 @@ export function ViewerStage({ video, session, state }) {
   else if (media.ended) cover = <p>That's the end.</p>;
 
   return (
-    <Frame video={video} session={session} state={state} media={media?.title ? media : null}
+    <Frame video={video} full={full} session={session} state={state} media={media?.title ? media : null}
       canControl={status === "connected" && Boolean(media?.viewersControl)} footer={<ViewerHealth state={state} />}>
       <video ref={video} playsInline autoPlay className="size-full object-contain" />
       {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-lg p-6 bg-[#07080c]/80 backdrop-blur-md">{cover}</div>}
@@ -75,8 +76,8 @@ export function ViewerStage({ video, session, state }) {
   );
 }
 
-function Frame({ video, session, state, media, canControl, onPick, dropProps, footer, children }) {
-  const frame = useRef(null), timer = useRef(null), clock = useRef(null);
+function Frame({ full, video, session, state, media, canControl, onPick, dropProps, footer, children }) {
+  const timer = useRef(null), clock = useRef(null);
   const [idle, setIdle] = useState(false);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
@@ -94,7 +95,7 @@ function Frame({ video, session, state, media, canControl, onPick, dropProps, fo
   const mute = () => { video.current.muted = !video.current.muted; };
   const fullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
-    else if (frame.current.requestFullscreen) frame.current.requestFullscreen().catch(() => {});
+    else if (document.fullscreenEnabled) document.getElementById("room").requestFullscreen().catch(() => {});
     else video.current.webkitEnterFullscreen?.(); // iPhone
   };
   useEffect(() => {
@@ -110,8 +111,8 @@ function Frame({ video, session, state, media, canControl, onPick, dropProps, fo
 
   const hide = idle && media && !media.paused;
   return <>
-    <div ref={frame} {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
-      className={`relative aspect-video lg:aspect-auto lg:flex-1 min-h-0 overflow-hidden fullscreen:bg-black ${hide ? "cursor-none" : ""}`}>
+    <div {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
+      className={`relative min-h-0 overflow-hidden ${full ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
       {media && !media.hasVideo && (
         <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-[#07080c]/70">
           <p className="wide text-3xl sm:text-5xl font-semibold break-words min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
@@ -134,6 +135,7 @@ function Frame({ video, session, state, media, canControl, onPick, dropProps, fo
                 onChange={(e) => { video.current.volume = e.target.value; video.current.muted = false; }} /></div>
             <span className="text-sm tabular-nums px-3 whitespace-nowrap"><span ref={clock}>{formatTime(media.time)}</span><span className="text-white/60"> / {formatTime(media.duration)}</span></span>
             <span className="flex-1" />
+            {full && <FaceButtons session={session} faces={state.faces} />}
             {isHost && <>
               <Picker label="Speed" value={media.rate} onPick={(v) => session.control("rate", v)} options={[2, 1.5, 1.25, 1, 0.75, 0.5].map((r) => [r, `${r}×`])} />
               <Picker label="Quality sent to viewers" value={state.quality} onPick={(v) => session.setQuality(v)} options={["2160", "1440", "1080", "720", "auto"].map((k) => [k, QUALITIES[k].label])} />
@@ -144,7 +146,7 @@ function Frame({ video, session, state, media, canControl, onPick, dropProps, fo
         </div>
       )}
     </div>
-    <div className="shrink-0">{footer}</div>
+    <div className={`shrink-0 ${full ? "hidden" : ""}`}>{footer}</div>
   </>;
 }
 

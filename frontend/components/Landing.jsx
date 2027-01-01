@@ -14,7 +14,7 @@ export default function Landing() {
   const [file, setFile] = useState(null);
   const [about, setAbout] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [form, setForm] = useState({ display_name: "", name: "", password: "", max_viewers: 3 });
+  const [form, setForm] = useState({ display_name: "", name: "", password: "", max_viewers: 8 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
@@ -103,7 +103,7 @@ export default function Landing() {
                   <Field label="Password" type="password" maxLength={128} autoComplete="new-password" {...bind("password")} />
                   <div><p id="seats" className="mb-1.5 text-sm font-medium">Most viewers</p>
                     <div role="group" aria-labelledby="seats" className="flex h-11 rounded-md bg-white/6 p-1">
-                      {[1, 2, 3, 4, 5, 8].map((n) => <button type="button" key={n} aria-pressed={form.max_viewers === n} onClick={() => setForm({ ...form, max_viewers: n })}
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <button type="button" key={n} aria-pressed={form.max_viewers === n} onClick={() => setForm({ ...form, max_viewers: n })}
                         className={`flex-1 rounded text-sm font-medium transition-colors duration-200 ${form.max_viewers === n ? "bg-white/18" : "text-dim hover:text-ink"}`}>{n}</button>)}
                     </div></div>
                 </div>

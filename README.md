@@ -45,10 +45,16 @@ In the Cloudflare dashboard, create a TURN key under **Realtime**, then set `CLO
 ## Good to know when hosting
 
 - **Use Chrome or Edge on a computer.** Safari can't capture a playing file. Firefox is untested for hosting.
-- **Your upload speed sets the limit.** Each viewer gets their own stream: about 8 Mbps at 1080p, 4.5 at 720p, 30 at 4K.
+- **Your upload speed sets the limit.** Each viewer gets their own stream: about 8 Mbps at 1080p, 4.5 at 720p, 30 at 4K. A room holds up to 8 viewers, but a full one needs roughly 36 Mbps of upload even at 720p.
 - **Viewers see a re-encoded live stream**, not the original file, about one to two seconds behind you.
 - **AC3 and DTS sound doesn't play in browsers.** It's common in MKV files. The room detects it and shows an FFmpeg command that fixes the file on your computer.
 - **Share only what you have the right to share.**
+
+## Cameras and microphones
+
+Everyone can turn on a camera or microphone from the top of the room. Both start off, and turning one off releases the device. People connect to each other directly, separately from the film, so the call keeps going if the host drops out. Each person uses about 1 Mbps of upload for it, however many are in the room.
+
+Headphones are best. Browsers filter the film's sound out of your microphone, but not perfectly when the speakers are loud.
 
 ## How it works
 
@@ -73,6 +79,7 @@ file > <video> > captureStream ====== WebRTC ======> <video>
 | `frontend/lib/host.js` | File capture, one connection per viewer, chat relay |
 | `frontend/lib/viewer.js` | Receiving, buffering, reconnecting |
 | `frontend/lib/rtc.js` | Quality levels, stereo sound, codec choice, statistics |
+| `frontend/lib/faces.js` | Cameras and microphones, one connection per pair of people |
 | `frontend/components/` | The interface |
 
 ## Tests
@@ -82,6 +89,7 @@ From this folder:
 ```bash
 pip install pytest httpx playwright
 pytest tests/test_api.py
+python tests/e2e_faces.py  # cameras and microphones, with simulated devices
 python tests/e2e.py        # streams real video between browsers; needs both servers, Chrome and FFmpeg
 ```
 

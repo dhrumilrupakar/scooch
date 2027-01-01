@@ -1,3 +1,4 @@
+import { Faces, noFaces } from "./faces";
 import { readStats, tuneSdp } from "./rtc";
 import { Session, parseJson, sendJson } from "./session";
 
@@ -9,9 +10,13 @@ export class ViewerSession extends Session {
   constructor(seat) {
     super(seat, {
       status: "connecting", // connecting | waiting (host away) | connected
-      attempts: 0, media: null, stream: null, stats: null,
+      attempts: 0, media: null, stream: null, stats: null, faces: noFaces,
     });
     this.hostOnline = true;
+    this.faces = new Faces(this, {
+      send: (to, data) => sendJson(this.channel, { t: "faces", to, data }),
+      announce: (status) => sendJson(this.channel, { t: "media", ...status }),
+    });
   }
 
   start() { super.start(); this.reconnect(); }
@@ -19,7 +24,11 @@ export class ViewerSession extends Session {
   pollDelay() { return this.state.status === "connected" ? 20_000 : 1000; }
 
   onPoll(data, signals) {
-    if (this.state.status !== "connected") this.set({ people: data.people.map((p) => ({ ...p, status: "connecting" })) });
+    if (this.state.status !== "connected") {
+      // While the host is unreachable, keep what we know: friends can go on talking without them.
+      const known = new Map(this.state.people.map((p) => [p.id, p]));
+      this.set({ people: data.people.map((p) => ({ cam: false, mic: false, ...known.get(p.id), ...p, status: "connecting" })) });
+    }
     const cameBack = data.host_online && !this.hostOnline;
     this.hostOnline = data.host_online;
     if (this.state.status !== "connected") {
@@ -83,6 +92,7 @@ export class ViewerSession extends Session {
         this.lastHeard = performance.now();
         this.set({ status: "connected", attempts: 0 });
         sendJson(channel, { t: "hello" });
+        sendJson(channel, { t: "media", ...this.faces.status });
       };
       channel.readyState === "open" ? open() : (channel.onopen = open);
     };
@@ -107,7 +117,8 @@ export class ViewerSession extends Session {
   onMessage(message) {
     if (!message) return;
     if (message.t === "state") { this.set({ media: { ...message, heardAt: performance.now() } }); this.chooseStream(); }
-    if (message.t === "people") this.set({ people: message.people });
+    if (message.t === "people") { this.set({ people: message.people }); this.faces.sync(message.people); }
+    if (message.t === "faces") this.faces.onSignal(message.from, message.data);
     if (message.t === "chat") this.addChat(message.message);
     if (message.t === "history") this.set({ chat: message.chat });
     if (message.t === "react") this.addReaction(message.emoji, message.name);
@@ -125,6 +136,7 @@ export class ViewerSession extends Session {
   }
 
   onTick() {
+    this.faces.tick();
     const now = performance.now();
     if (this.state.status === "connected") {
       if (now - this.lastHeard > SILENCE_TIMEOUT) this.reconnect();
@@ -146,5 +158,5 @@ export class ViewerSession extends Session {
     } catch {}
   }
 
-  stop() { super.stop(); this.teardown(); }
+  stop() { super.stop(); this.teardown(); this.faces.stop(); }
 }

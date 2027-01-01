@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FaceButtons, FaceTiles, Voices, useFullScreen } from "./Faces";
 import { HostStage, ViewerStage } from "./Stage";
 import { Sidebar } from "./Sidebar";
 import { Centered, Glow, Icon, Menu } from "./ui";
@@ -9,6 +10,7 @@ export default function Room({ session, onEnded }) {
   const isHost = session.seat.role === "host";
   const { ended } = state;
   const video = useRef(null);
+  const full = useFullScreen();
   const [chat, setChat] = useState(true);
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -33,11 +35,12 @@ export default function Room({ session, onEnded }) {
   }
 
   return (
-    <div className="relative h-dvh flex flex-col overflow-hidden">
-      <div className="absolute inset-0"><Glow video={video} strength={0.5} /></div>
-      <header className="relative z-40 h-14 shrink-0 flex items-center gap-1 pl-4 pr-2">
+    <div id="room" className={`relative h-dvh flex flex-col overflow-hidden ${full ? "bg-black" : ""}`}>
+      <div className={`absolute inset-0 ${full ? "hidden" : ""}`}><Glow video={video} strength={0.5} /></div>
+      <header className={`relative z-40 h-14 shrink-0 items-center gap-1 pl-4 pr-2 ${full ? "hidden" : "flex"}`}>
         <h1 className="truncate font-semibold flex-1 min-w-0">{state.room?.name}</h1>
         {!state.serverOk && <span role="status" className="text-sm text-warn hidden md:block mr-3">Server unreachable, retrying</span>}
+        <FaceButtons session={session} faces={state.faces} />
         <Invite />
         {isHost && <SettingsMenu session={session} state={state} />}
         <button className="icon-btn hidden lg:grid" onClick={() => setChat(!chat)} aria-pressed={chat} aria-label={chat ? "Hide chat" : "Show chat"} title={chat ? "Hide chat" : "Show chat"}><Icon name="chat" /></button>
@@ -45,9 +48,14 @@ export default function Room({ session, onEnded }) {
           ? <ConfirmButton label="Close room" question="Close the room for everyone?" onConfirm={() => session.closeRoom()} />
           : <ConfirmButton label="Leave" question="Leave the room?" onConfirm={() => session.leave()} />}
       </header>
+      <Voices session={session} state={state} />
+      {state.faces.error && <div role="alert" className="relative z-30 flex items-center gap-3 bg-raised px-4 py-2 text-sm"><p className="flex-1">{state.faces.error}</p>
+        <button className="icon-btn !size-8" aria-label="Dismiss" onClick={() => session.faces.set({ error: null })}><Icon name="close" size={16} /></button></div>}
       <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row">
-        <main className="min-w-0 lg:flex-1 min-h-0 flex flex-col">{isHost ? <HostStage video={video} session={session} state={state} /> : <ViewerStage video={video} session={session} state={state} />}</main>
-        <div className={`flex-1 min-h-0 flex flex-col lg:flex-none overflow-hidden transition-[width] duration-300 ease-out ${chat ? "lg:w-[340px]" : "lg:w-0"}`} inert={wide && !chat}>
+        <main className={`min-w-0 lg:flex-1 min-h-0 flex flex-col ${full ? "flex-1" : ""}`}>{isHost ? <HostStage video={video} session={session} state={state} full={full} /> : <ViewerStage video={video} session={session} state={state} full={full} />}</main>
+        <div className={`min-h-0 flex flex-col lg:flex-none overflow-hidden ease-out ${full ? "size-0 flex-none" : `flex-1 transition-[width] duration-300 ${chat ? "lg:w-[340px]" : "lg:w-0"}`}`} inert={full || (wide && !chat)}>
+          {/* One set of tiles that only ever changes position: rebuilding a live video makes it blink or go blank. */}
+          <FaceTiles session={session} state={state} place={full ? "corner" : wide && !chat ? "below-header" : "sidebar"} />
           <Sidebar session={session} state={state} isHost={isHost} />
         </div>
       </div>

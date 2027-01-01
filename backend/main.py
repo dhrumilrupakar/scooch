@@ -38,7 +38,7 @@ class CreateRoom(BaseModel):
     name: RoomName
     display_name: Name
     password: str | None = Field(default=None, max_length=128)
-    max_viewers: int = Field(default=5, ge=1, le=10)
+    max_viewers: int = Field(default=8, ge=1, le=8)
 
 
 class JoinRoom(BaseModel):

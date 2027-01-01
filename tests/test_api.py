@@ -104,6 +104,7 @@ def test_kick_leave_and_close():
 def test_validation_and_rate_limit():
     assert api.post("/api/rooms", json={"name": " ", "display_name": "x"}).status_code == 422
     host = create()
+    assert api.post("/api/rooms", json={"name": "x", "display_name": "x", "max_viewers": 9}).status_code == 422
     assert call(host, "signal", to="x", kind="offer", data="x" * 64_001).status_code == 422
     codes = [join(host["code"], password="x").status_code for _ in range(45)]
     assert codes[-1] == 429
