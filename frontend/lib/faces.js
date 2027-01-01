@@ -8,7 +8,7 @@ const CAMERA = { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ide
 const MICROPHONE = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const KINDS = { mic: "audio", cam: "video" };
 
-export const noFaces = { cam: false, mic: false, busy: null, error: null, self: null, streams: {}, speaking: [] };
+export const noFaces = { cam: false, mic: false, busy: null, error: null, self: null, streams: {}, speaking: [], links: {} };
 
 export class Faces {
   // `send(to, data)` delivers a handshake message, `announce({cam, mic})` tells the room what is on.
@@ -19,6 +19,7 @@ export class Faces {
     this.local = { audio: null, video: null };
     this.shared = new MediaStream(); // one stream id keeps lips and voice together
     this.people = [];
+    this.failures = new Map();
   }
 
   get state() { return this.session.state.faces; }
@@ -88,7 +89,7 @@ export class Faces {
       const mine = this.state.streams[id] || {};
       this.set({ streams: { ...this.state.streams, [id]: { ...mine, [track.kind]: new MediaStream([track]) } } });
     };
-    pc.onconnectionstatechange = () => { link.since = performance.now(); if (pc.connectionState === "connected") this.feedAll(); };
+    pc.onconnectionstatechange = () => { link.since = performance.now(); if (pc.connectionState === "connected") { this.failures.delete(id); this.feedAll(); } };
     let batch = [], timer;
     pc.onicecandidate = ({ candidate }) => {
       if (!candidate) return;
@@ -198,6 +199,7 @@ export class Faces {
       const state = link.pc?.connectionState;
       const limit = state === "failed" ? 2000 : state === "disconnected" ? 8000 : RETRY_AFTER;
       if (state !== "connected" && now - link.since > limit) {
+        this.failures.set(link.id, (this.failures.get(link.id) || 0) + 1);
         if (this.me < link.id) { this.close(link.id); this.sync(this.people); }
         else { this.send(link.id, { k: "retry", sid: link.sid }); link.since = now; }
         continue;
@@ -205,6 +207,10 @@ export class Faces {
       const heard = link.pc?.getReceivers().find((r) => r.track.kind === "audio")?.getSynchronizationSources?.()[0];
       if (heard?.audioLevel > 0.02) speaking.push(link.id);
     }
+    const links = {};
+    for (const [id, link] of this.links)
+      links[id] = link.pc?.connectionState === "connected" ? "connected" : this.failures.get(id) ? "blocked" : "connecting";
+    if (JSON.stringify(links) !== JSON.stringify(this.state.links)) this.set({ links });
     if (speaking.join() !== this.state.speaking.join()) this.set({ speaking });
   }
 

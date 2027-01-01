@@ -48,6 +48,8 @@ export default function Room({ session, onEnded }) {
           ? <ConfirmButton label="Close room" question="Close the room for everyone?" onConfirm={() => session.closeRoom()} />
           : <ConfirmButton label="Leave" question="Leave the room?" onConfirm={() => session.leave()} />}
       </header>
+      {!isHost && state.status !== "connected" && (state.faces.cam || state.faces.mic) && (
+        <p role="status" className="relative z-30 bg-raised px-4 py-2.5 text-sm text-warn">You’re not connected to the room yet, so nobody can see or hear you.</p>)}
       <Voices session={session} state={state} />
       {state.faces.error && <div role="alert" className="relative z-30 flex items-center gap-3 bg-raised px-4 py-2 text-sm"><p className="flex-1">{state.faces.error}</p>
         <button className="icon-btn !size-8" aria-label="Dismiss" onClick={() => session.faces.set({ error: null })}><Icon name="close" size={16} /></button></div>}

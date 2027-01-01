@@ -259,7 +259,8 @@ export class HostSession extends Session {
     const list = this.state.people.map((p) => {
       const pc = this.peers.get(p.id)?.pc;
       const status = p.role === "host" || pc?.connectionState === "connected" ? "connected" : "connecting";
-      peers[p.id] = { ...this.state.peers[p.id], status };
+      const since = status === "connected" ? null : this.state.peers[p.id]?.since ?? performance.now();
+      peers[p.id] = { ...this.state.peers[p.id], status, since, stuck: since != null && performance.now() - since > 30_000 };
       return { ...p, status };
     });
     this.set({ peers });

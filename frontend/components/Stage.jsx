@@ -216,13 +216,16 @@ const mbps = (kbps) => `${(kbps / 1000).toFixed(1)} Mbps`;
 
 function HostHealth({ state }) {
   const live = Object.values(state.peers).filter((p) => p.status === "connected" && p.stats);
-  if (!live.length) return <p className={bar}>{state.people.length > 1 ? "Connecting your viewers…" : "Nobody's watching yet. Send the invite link to a friend."}</p>;
+  const stuck = state.people.filter((p) => state.peers[p.id]?.stuck).map((p) => p.name);
+  const warning = stuck.length > 0 && <span role="status" className="text-warn">{stuck.join(", ")} can’t connect: one of your networks is blocking it. Try a phone hotspot or other Wi-Fi, on either side.</span>;
+  if (!live.length) return <p className={bar}>{warning || (state.people.length > 1) ? warning || "Connecting your viewers…" : "Nobody's watching yet. Send the invite link to a friend."}</p>;
   const total = live.reduce((sum, p) => sum + p.stats.kbps, 0);
   const playing = state.file && !state.playback.paused && state.playback.hasVideo;
   const lower = state.quality === "720" ? "Fewer viewers would help." : "Choosing 720p may look steadier.";
   const limits = live.map((p) => p.stats.limit);
   return <div className={bar}>
     <span><span className="text-good" aria-hidden="true">● </span>{live.length} watching</span><span>Sending {mbps(total)}</span>
+    {warning}
     {playing && limits.includes("cpu") && <span className="text-warn">Your laptop is working at its limit. {lower} Plugging in the charger helps too.</span>}
     {playing && !limits.includes("cpu") && limits.includes("bandwidth") && <span className="text-warn">Your upload speed is limiting quality. {lower}</span>}
   </div>;

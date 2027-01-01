@@ -60,23 +60,25 @@ export function FaceTiles({ session, state, place }) {
       : `shrink-0 flex gap-2 overflow-x-auto p-3 bg-bg/65 lg:w-[340px] lg:grid ${columns}`}>
       {shown.map((p) => (
         <Tile key={p.id} person={p} stream={p.self ? faces.self : faces.streams[p.id]?.video} speaking={faces.speaking.includes(p.id)}
+          problem={p.self ? null : { blocked: "Can’t connect", connecting: "Connecting…" }[faces.links[p.id] ?? "connecting"]}
           className={floating ? "w-full" : "w-32 shrink-0 lg:w-full"} />
       ))}
     </div>
   );
 }
 
-function Tile({ person, stream, speaking, className }) {
+function Tile({ person, stream, speaking, problem, className }) {
   const ref = useRef(null), { cam, mic, self, name } = person;
   useEffect(() => {
     if (!ref.current) return;
     ref.current.srcObject = stream ?? null;
     if (stream) ref.current.play().catch(() => {});
-  }, [stream, cam]);
+  }, [stream, cam, problem]);
   return (
     <figure className={`relative aspect-[4/3] overflow-hidden rounded-[6px] bg-raised ${className}`}>
-      <span className="absolute inset-0 grid place-items-center wide text-2xl font-semibold text-white/50" aria-hidden="true">{[...name][0]?.toUpperCase()}</span>
-      {cam && <video ref={ref} muted autoPlay playsInline aria-label={`${name}'s camera`} className={`absolute inset-0 size-full object-cover ${self ? "-scale-x-100" : ""}`} />}
+      <span className="absolute inset-0 grid place-items-center pb-3 text-white/60">{problem ? <span className="text-xs">{problem}</span>
+        : <span className="wide text-2xl font-semibold" aria-hidden="true">{[...name][0]?.toUpperCase()}</span>}</span>
+      {cam && !problem && <video ref={ref} muted autoPlay playsInline aria-label={`${name}'s camera`} className={`absolute inset-0 size-full object-cover ${self ? "-scale-x-100" : ""}`} />}
       {speaking && <span className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_2px_#a5b4fc]" aria-hidden="true" />}
       <figcaption className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1 pt-5 text-xs">
         <span className="truncate">{self ? "You" : name}</span>{!mic && <span className="shrink-0 text-white/75" title="Microphone off"><Icon name="micOff" size={13} /></span>}
