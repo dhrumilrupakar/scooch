@@ -1,5 +1,7 @@
 # Scooch
 
+**Live at [scooch-alpha.vercel.app](https://scooch-alpha.vercel.app)**
+
 Play a video from your own laptop and watch it together with friends. The file is never uploaded: picture and sound go from your browser to theirs over WebRTC.
 
 ## Run it on your computer
@@ -30,7 +32,7 @@ Open http://localhost:3000 in Chrome or Edge, choose a film, and open the invite
 
 1. Push this folder to a GitHub repository.
 2. In Vercel, choose **Add New > Project** and import it. Keep the root directory as it is. If the framework preset isn't detected, set it to **Services**.
-3. Connect a database. Any Postgres works. Either add Supabase from the project's **Storage** tab, or set `DATABASE_URL` yourself to Supabase's *Transaction pooler* connection string. Tables are created on first use.
+3. Connect a database. Any Postgres works. The quickest is Neon's free plan from the project's **Storage** tab: it sets `DATABASE_URL` for you and wakes by itself after idling. Supabase works too, but its free projects go offline after a quiet week until you resume them. Tables are created on first use.
 4. Add a TURN relay (next section).
 5. Redeploy, so the new settings take effect, then open `/api/health`. You want `"database": "postgres"` and `"turn": true`.
 
