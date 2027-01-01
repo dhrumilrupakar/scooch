@@ -61,7 +61,7 @@ export async function applyQuality(sender, quality, video) {
 export async function readStats(pc, direction, previous) {
   const report = await pc.getStats();
   const out = { kbps: 0, fps: 0, width: 0, height: 0, loss: 0, rtt: null, relay: false, limit: "none", at: performance.now() };
-  let bytes = 0, lost = 0, packets = 0;
+  let bytes = 0, lost = 0, packets = 0, waited = 0, shown = 0;
   const byId = {};
   report.forEach((s) => (byId[s.id] = s));
   report.forEach((s) => {
@@ -73,6 +73,7 @@ export async function readStats(pc, direction, previous) {
         out.hardware = s.powerEfficientEncoder;
         out.codec = byId[s.codecId]?.mimeType?.split("/")[1];
         out.dropped = s.framesDropped;
+        waited = s.jitterBufferDelay || 0; shown = s.jitterBufferEmittedCount || 0;
       }
       if (direction === "inbound") { lost += s.packetsLost || 0; packets += s.packetsReceived || 0; }
     }
@@ -86,9 +87,10 @@ export async function readStats(pc, direction, previous) {
   if (previous) {
     out.kbps = Math.max(0, Math.round(((bytes - previous.bytes) * 8) / (out.at - previous.at)));
     if (direction === "inbound") {
+      if (shown > previous.shown) out.buffered = (waited - previous.waited) / (shown - previous.shown);
       const total = packets - previous.packets + lost - previous.lost;
       out.loss = total > 0 ? Math.max(0, ((lost - previous.lost) / total) * 100) : 0;
     }
   }
-  return { ...out, bytes, lost, packets };
+  return { ...out, bytes, lost, packets, waited, shown };
 }

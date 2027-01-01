@@ -1,3 +1,4 @@
+import { Captions, noCaptions } from "./captions";
 import { Faces, noFaces } from "./faces";
 import { readStats, tuneSdp } from "./rtc";
 import { Session, parseJson, sendJson } from "./session";
@@ -10,9 +11,12 @@ export class ViewerSession extends Session {
   constructor(seat) {
     super(seat, {
       status: "connecting", // connecting | waiting (host away) | connected
-      attempts: 0, media: null, stream: null, stats: null, faces: noFaces,
+      attempts: 0, media: null, stream: null, stats: null, faces: noFaces, captions: noCaptions,
     });
     this.hostOnline = true;
+    this.past = []; // where the film was, recently
+    this.delay = BUFFER_MS / 1000;
+    this.captions = new Captions(this, (id) => sendJson(this.channel, { t: "subtitles", id }));
     this.faces = new Faces(this, {
       send: (to, data) => sendJson(this.channel, { t: "faces", to, data }),
       announce: (status) => sendJson(this.channel, { t: "media", ...status }),
@@ -116,7 +120,13 @@ export class ViewerSession extends Session {
 
   onMessage(message) {
     if (!message) return;
-    if (message.t === "state") { this.set({ media: { ...message, heardAt: performance.now() } }); this.chooseStream(); }
+    if (message.t === "state") { this.past = [...this.past.slice(-11), { at: performance.now(), ...message }]; this.set({ media: { ...message, heardAt: performance.now() } }); this.chooseStream(); }
+    if (message.t === "tracks") {
+      const { choice } = this.captions.state, same = this.captions.film === message.film;
+      this.captions.setTracks(message.tracks, message.film, message.suggested);
+      if (same && choice != null && choice === this.captions.state.choice) this.captions.show(choice); // after a reconnect, catch up
+    }
+    if (message.t === "cues" && message.film === this.captions.film) this.captions.receive(message.id, message.cues, message.done, message.fresh);
     if (message.t === "people") { this.set({ people: message.people }); this.faces.sync(message.people); }
     if (message.t === "faces") this.faces.onSignal(message.from, message.data);
     if (message.t === "chat") this.addChat(message.message);
@@ -129,6 +139,16 @@ export class ViewerSession extends Session {
   sendChat(text) { sendJson(this.channel, { t: "chat", text }); }
   react(emoji) { sendJson(this.channel, { t: "react", emoji }); }
   control(action, value) { sendJson(this.channel, { t: "control", action, value }); }
+
+  chooseSubtitles(id) { this.captions.choose(id); }
+
+  // The picture arrives a moment after the host's messages do, so look back by that much.
+  position() {
+    const then = performance.now() - this.delay * 1000;
+    const known = this.past.findLast((p) => p.at <= then) ?? this.past[0];
+    if (!known) return 0;
+    return known.time + (known.paused || known.ended ? 0 : (Math.max(0, then - known.at) / 1000) * known.rate);
+  }
 
   async leave() {
     this.end("left");
@@ -154,7 +174,7 @@ export class ViewerSession extends Session {
     const { pc } = this;
     try {
       const stats = await readStats(pc, "inbound", this.stats);
-      if (pc === this.pc) { this.stats = stats; this.set({ stats }); }
+      if (pc === this.pc) { this.stats = stats; this.set({ stats }); if (stats.buffered != null) this.delay = stats.buffered + 0.08; }
     } catch {}
   }
 

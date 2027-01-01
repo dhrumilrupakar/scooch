@@ -3,6 +3,7 @@ import Landing from "@/components/Landing";
 const NOTES = [
   ["Nothing is uploaded", "Your browser reads the file from your disk and sends picture and sound to your friends, encrypted. If two networks refuse a direct connection, a relay can pass the stream along, but it can't read it."],
   ["Files that work", "MP4, MP3, WebM and many MKVs. When a file won't play, the room gives you one command that converts it on your own computer."],
+  ["Subtitles and languages", "Subtitles and audio tracks inside your MP4 or MKV show up in the room. Everyone picks their own subtitles, and the host picks the audio."],
   ["How many can watch", "You send each person their own stream, so your upload speed decides. Allow about 8 Mbps per viewer at 1080p and 4 Mbps at 720p. Two or three viewers suits most homes, and a room holds eight."],
   ["Seeing each other", "Turn on your camera or microphone in the room and talk while you watch. Both are off until you choose. Headphones keep the film out of your microphone."],
   ["Browsers", "Host from Chrome or Edge on a computer. Friends can watch in any current browser, phones included."],

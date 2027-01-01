@@ -16,6 +16,9 @@ const PATHS = {
   micOff: <><rect x="9" y="3.500" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M4 4l16 16" /></>,
   cam: <path d="M4.500 6.500h9a1.500 1.500 0 0 1 1.500 1.500v2.200l4.500-2.700v9L15 13.800V16a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 3 16V8a1.500 1.500 0 0 1 1.500-1.500z" fill="currentColor" />,
   camOff: <path d="M4.500 6.500h9a1.500 1.500 0 0 1 1.500 1.500v2.200l4.500-2.700v9L15 13.800V16a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 3 16V8a1.500 1.500 0 0 1 1.500-1.500zM4 3.500l16 17" />,
+  subtitles: <><rect x="3.500" y="5.500" width="17" height="13" rx="2" /><path d="M7 14.500h4M13.500 14.500H17M7 11h2M11.500 11H17" /></>,
+  tune: <path d="M5 10v4M9 7v10M13 4.500v15M17 8.500v7M21 11v2" />,
+  shape: <><rect x="3.500" y="6" width="17" height="12" rx="1.500" /><path d="M7 12h10M9 9.800 6.800 12 9 14.200M15 9.800l2.200 2.200-2.200 2.200" /></>,
   check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
   chat: <path d="M5 5h14v11h-7l-4 3.500V16H5z" />,
   send: <path d="M5 12h13M12.500 6l6 6-6 6" />,
@@ -103,3 +106,10 @@ export function Glow({ video, strength = 0.6, idle = false }) {
   }, [video, idle]);
   return <canvas ref={ref} width="32" height="18" aria-hidden="true" className="glow left-0 top-0" style={{ opacity: strength }} />;
 }
+
+export const Options = ({ value, options, onPick }) => options.map(([v, text, note, disabled]) => (
+  <button key={String(v)} aria-pressed={v === value} disabled={disabled} onClick={() => onPick(v)}
+    className="flex w-full items-center gap-3 rounded px-3 min-h-9 py-1.5 text-left text-sm transition-colors duration-150 enabled:hover:bg-white/10">
+    <span className="flex-1 min-w-0 break-words">{text}{note && <span className="text-dim"> {note}</span>}</span>
+    <span className={v === value ? "" : "invisible"}><Icon name="check" size={16} /></span>
+  </button>));

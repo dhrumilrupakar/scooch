@@ -1,9 +1,11 @@
 import { api } from "./api";
+import { CaptionSource, Captions, noCaptions } from "./captions";
 import { Faces, noFaces } from "./faces";
 import { takeOver } from "./handoff";
 import { loadProgress, saveProgress } from "./identity";
 import { captureStream, checkFile, convertCommand } from "./media";
 import { applyQuality, preferredCodecs, readStats, tuneSdp } from "./rtc";
+import { Sound } from "./sound";
 import { REACTIONS, Session, parseJson, sendJson } from "./session";
 
 // The host plays a local file, captures what is playing, and sends it to each viewer
@@ -13,6 +15,7 @@ export class HostSession extends Session {
     super(seat, {
       file: null, problem: null, playback: { paused: true, ended: false, time: 0, duration: 0, hasVideo: false, rate: 1 },
       quality: "auto", viewersControl: false, resume: loadProgress(seat.code), peers: {}, faces: noFaces,
+      captions: noCaptions, sound: { tracks: [], choice: null, voices: "clear" }, volume: 1, muted: false,
     });
     this.peers = new Map();
     this.tracks = { video: null, audio: null };
@@ -26,6 +29,41 @@ export class HostSession extends Session {
   }
 
   // ---------- local file ----------
+
+  // Created with the first film: browsers only allow sound after a click.
+  prepareSound() {
+    this.sound = new Sound(this.video, () => {
+      const { tracks, choice, voices } = this.sound;
+      this.set({ sound: { tracks: tracks.map(({ id, label, detail, playable }) => ({ id, label, detail, playable })), choice, voices } });
+    });
+    this.applyVolume();
+  }
+  setVolume(volume) { this.set({ volume, muted: false }); this.applyVolume(); }
+  toggleMute() { this.set({ muted: !this.state.muted }); this.applyVolume(); }
+  applyVolume() { this.sound?.setVolume(this.state.muted ? 0 : this.state.volume); }
+
+  prepareCaptions() {
+    this.captions = new Captions(this, (id) => this.words.want(id, this.video.currentTime));
+    this.words = new CaptionSource({
+      onTracks: (tracks) => { this.captions.setTracks(tracks, this.url); this.broadcast(this.tracksMessage()); },
+      onCues: (id, cues, done) => {
+        this.captions.receive(id, cues, done);
+        this.peers.forEach((peer) => { if (peer.reading === id) this.sendCues(peer, id, cues, done); });
+      },
+    });
+  }
+  async addSubtitles(file) {
+    const id = await this.words?.add(file);
+    if (id) this.chooseSubtitles(id);
+    else this.set({ problem: { text: `No subtitles found in “${file.name}”. Choose an .srt, .vtt or .ass file.` } });
+  }
+  chooseSubtitles(id) { this.captions.choose(id); this.broadcast(this.tracksMessage()); }
+  tracksMessage() { return { t: "tracks", film: this.url ?? null, tracks: this.words?.tracks ?? [], suggested: this.state.captions.choice }; }
+  sendCues(peer, id, cues, done, fresh) {
+    for (let i = 0; i === 0 || i < cues.length; i += 150)
+      sendJson(peer.channel, { t: "cues", film: this.url, id, cues: cues.slice(i, i + 150), done: done && i + 150 >= cues.length, fresh: fresh && i === 0 });
+  }
+  position() { return this.video?.currentTime ?? 0; }
 
   attach(video) {
     if (this.video === video) return;
@@ -43,8 +81,9 @@ export class HostSession extends Session {
     const problem = checkFile(file);
     if (problem) return this.set({ problem: { text: problem } });
     const v = this.video;
-    // Tracks from the previous file stay alive but go silent, so start from a clean slate.
-    this.useTracks({ video: null, audio: null });
+    if (!this.sound) { this.prepareSound(); this.prepareCaptions(); }
+    // The previous file's picture track stays alive but stops, so start from a clean slate.
+    this.useTracks({ video: null, audio: this.sound.track });
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = URL.createObjectURL(file); // plays from disk; the file is never uploaded
     this.checkedSound = false;
@@ -53,16 +92,18 @@ export class HostSession extends Session {
     v.src = this.url;
     if (!this.captured) {
       this.captured = captureStream(v);
-      this.captured.addEventListener("addtrack", ({ track }) => this.useTracks({ [track.kind]: track }));
+      this.captured.addEventListener("addtrack", ({ track }) => { if (track.kind === "video") this.useTracks({ video: track }); });
     }
     v.load();
+    this.sound.open(file);
+    this.words.open(file);
   }
 
   onLoaded() {
     const { video: v, state } = this;
     // Firefox may already have tracks here without announcing them.
-    for (const track of this.captured.getTracks())
-      if (!this.tracks[track.kind] && track.readyState === "live") this.useTracks({ [track.kind]: track });
+    for (const track of this.captured.getVideoTracks())
+      if (!this.tracks.video && track.readyState === "live") this.useTracks({ video: track });
     if (!v.videoWidth) this.useTracks({ video: null });
     const saved = state.resume;
     if (saved && saved.name === state.file.name && saved.size === state.file.size && saved.time < v.duration - 15)
@@ -76,7 +117,7 @@ export class HostSession extends Session {
   onMediaError() {
     if (!this.state.file) return;
     const { name } = this.state.file;
-    this.useTracks({ video: null, audio: null });
+    this.useTracks({ video: null });
     this.set({
       file: null,
       problem: {
@@ -89,18 +130,19 @@ export class HostSession extends Session {
   // Chrome plays files whose sound or picture it cannot decode, without saying so.
   checkDecoding() {
     const v = this.video;
-    if (this.checkedSound || !this.state.file || v.paused || v.webkitAudioDecodedByteCount === undefined) return;
+    if (this.checkedSound || !this.state.file || v.paused) return;
     this.playedSince ??= v.currentTime;
     if (v.currentTime - this.playedSince < 3) return;
     this.checkedSound = true;
-    const silent = v.webkitAudioDecodedByteCount === 0;
+    const { known, tracks, current } = this.sound;
+    const silent = known ? tracks.length > 0 && !current : v.webkitAudioDecodedByteCount === 0;
     const blind = !v.videoWidth && /\.(mp4|m4v|mkv|mov|webm)$/i.test(this.state.file.name);
     if (silent || blind)
       this.set({
         problem: {
           text: blind
             ? "Only the sound is playing: this browser can't decode the picture (often HEVC/H.265). Converting the file once fixes that:"
-            : "No sound detected. If this file should have sound, it likely uses AC3 or DTS, which browsers can't play. This keeps the picture as it is and converts the sound:",
+            : "This film's sound can't be played here. It's probably DTS or TrueHD, which browsers don't support. This keeps the picture as it is and converts the sound:",
           command: convertCommand(this.state.file.name, { video: blind }),
         },
       });
@@ -130,7 +172,9 @@ export class HostSession extends Session {
       duration: Number.isFinite(v.duration) ? v.duration : 0,
     };
     this.set({ playback: next });
-    if (old.paused !== next.paused || old.ended !== next.ended || old.hasVideo !== next.hasVideo) this.broadcastState();
+    // A jump is announced right away, so bars and subtitles everywhere follow without delay.
+    const expected = old.time + (old.paused ? 0 : ((next.heardAt - (old.heardAt ?? 0)) / 1000) * old.rate);
+    if (Math.abs(next.time - expected) > 1 || old.rate !== next.rate || old.paused !== next.paused || old.ended !== next.ended || old.hasVideo !== next.hasVideo) this.broadcastState();
   }
 
   control(action, value) {
@@ -196,6 +240,7 @@ export class HostSession extends Session {
     peer.channel.onopen = () => {
       sendJson(peer.channel, { t: "history", chat: this.state.chat });
       sendJson(peer.channel, this.stateMessage());
+      sendJson(peer.channel, this.tracksMessage());
       if (!returning) this.announce(`${peer.name} joined`);
       (this.known ??= new Set()).add(id);
       this.publishPeople();
@@ -247,7 +292,8 @@ export class HostSession extends Session {
 
   stateMessage() {
     const { file, playback, viewersControl } = this.state;
-    return { t: "state", title: file?.name ?? null, ...playback, viewersControl };
+    // the exact position now, not the last one the browser happened to report
+    return { t: "state", title: file?.name ?? null, ...playback, time: this.position(), viewersControl };
   }
   broadcastState() { this.broadcast(this.stateMessage()); }
 
@@ -296,6 +342,12 @@ export class HostSession extends Session {
     if (message.t === "react" && REACTIONS.includes(message.emoji)) this.react(message.emoji, peer.name);
     if (message.t === "control" && this.state.viewersControl && ["play", "pause", "seek"].includes(message.action))
       this.control(message.action, message.value);
+    if (message.t === "subtitles") {
+      peer.reading = message.id;
+      const have = this.captions?.store.get(message.id);
+      if (have) this.sendCues(peer, message.id, have.cues, have.done, true);
+      if (!have?.done) this.words?.want(message.id, this.video.currentTime);
+    }
     if (message.t === "media") this.setMedia(peer.id, message);
     if (message.t === "hello") { // sent once the viewer is ready to listen
       sendJson(peer.channel, { t: "people", people: JSON.parse(this.lastPeople || "[]") });
@@ -341,6 +393,7 @@ export class HostSession extends Session {
   onTick() {
     this.ticks++;
     this.faces.tick();
+    this.sound?.tick();
     if (this.ticks % 2 === 0) this.broadcastState(); // also tells viewers the host is alive
     if (this.ticks % 4 === 0) this.measure();
     if (this.video && this.state.file) {
@@ -368,6 +421,8 @@ export class HostSession extends Session {
     this.faces.stop();
     this.peers.forEach((peer) => peer.pc.close());
     this.peers.clear();
+    this.sound?.close();
+    this.words?.close();
     if (this.url) URL.revokeObjectURL(this.url);
   }
 }

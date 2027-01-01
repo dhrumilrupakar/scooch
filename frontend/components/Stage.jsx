@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { ACCEPT, formatTime } from "@/lib/media";
 import { QUALITIES } from "@/lib/rtc";
 import { FaceButtons } from "./Faces";
-import { Icon, Menu, Spinner } from "./ui";
+import { PictureMenu, SoundMenu, SubtitleLine, SubtitleMenu, pictureStyle, usePreference } from "./Viewing";
+import { Icon, Menu, Options, Spinner } from "./ui";
 
 export function HostStage({ video, session, state, full }) {
   const picker = useRef(null);
@@ -21,7 +22,6 @@ export function HostStage({ video, session, state, full }) {
         onDrop: (e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files); },
       }}
       footer={<><Notice problem={problem} onClose={file ? () => session.set({ problem: null }) : null} /><HostHealth state={state} /></>}>
-      <video ref={video} playsInline className="size-full object-contain" />
       <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file"
         onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
       {(!file || dragging) && (
@@ -68,7 +68,6 @@ export function ViewerStage({ video, session, state, full }) {
   return (
     <Frame video={video} full={full} session={session} state={state} media={media?.title ? media : null}
       canControl={status === "connected" && Boolean(media?.viewersControl)} footer={<ViewerHealth state={state} />}>
-      <video ref={video} playsInline autoPlay className="size-full object-contain" />
       {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-lg p-6 bg-[#07080c]/80 backdrop-blur-md">{cover}</div>}
       {!cover && media?.paused && <span className="wide absolute left-5 top-4 text-lg font-semibold pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
       {needsTap && !cover && <button className="btn-main absolute z-20 left-1/2 top-6 -translate-x-1/2" onClick={() => { video.current.muted = false; video.current.play(); setNeedsTap(false); }}><Icon name="volume" />Turn on sound</button>}
@@ -82,6 +81,11 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const isHost = Boolean(onPick);
+  const [shape, setShape] = usePreference("picture", "original");
+  const [textSize, setTextSize] = usePreference("subtitle-size", 1);
+  // The host's slider changes their own speakers only; what viewers hear never depends on it.
+  const level = isHost ? (state.muted ? 0 : state.volume) : muted ? 0 : volume;
+  const setLevel = (value) => { if (isHost) session.setVolume(value); else { video.current.volume = value; video.current.muted = false; } };
 
   const wake = () => { setIdle(false); clearTimeout(timer.current); timer.current = setTimeout(() => setIdle(true), 3000); };
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -92,7 +96,7 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
   }, [video]);
 
   const toggle = () => canControl && session.control(media.paused || media.ended ? "play" : "pause");
-  const mute = () => { video.current.muted = !video.current.muted; };
+  const mute = () => { if (isHost) session.toggleMute(); else video.current.muted = !video.current.muted; };
   const fullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else if (document.fullscreenEnabled) document.getElementById("room").requestFullscreen().catch(() => {});
@@ -112,30 +116,35 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
   const hide = idle && media && !media.paused;
   return <>
     <div {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
-      className={`relative min-h-0 overflow-hidden ${full ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
+      className={`relative min-h-0 overflow-hidden [container-type:size] ${full ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
+      <video ref={video} playsInline autoPlay={!isHost} className="absolute inset-0 m-auto size-full" style={pictureStyle(shape)} />
       {media && !media.hasVideo && (
         <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-[#07080c]/70">
           <p className="wide text-3xl sm:text-5xl font-semibold break-words min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
         </div>
       )}
+      {media && <SubtitleLine session={session} captions={state.captions} size={textSize} raised={!hide} />}
       {children}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-20">
         {state.reactions.map((r) => <div key={r.id} className="float-up absolute bottom-20 text-center" style={{ left: `${r.x}%` }}>
           <div className="text-4xl">{r.emoji}</div><div className="text-xs bg-black/60 rounded px-1.5">{r.name}</div></div>)}
       </div>
       {media && (
-        <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 sm:px-5 pb-2 pt-16 transition-opacity duration-300 ${hide ? "opacity-0 focus-within:opacity-100" : ""}`}>
+        <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 sm:px-5 pb-2 pt-16 transition-opacity duration-300 ${hide ? "opacity-0 focus-within:opacity-100 has-[details[open]]:opacity-100" : ""}`}>
           <Seek media={media} clock={clock} disabled={!canControl} onSeek={(t) => session.control("seek", t)} />
           <div className="flex items-center gap-0.5 -mx-2">
             {canControl && <button className="icon-btn !size-11 !text-white" onClick={toggle} aria-label={media.ended ? "Play again" : media.paused ? "Play" : "Pause"}>
               <Icon name={media.ended ? "replay" : media.paused ? "play" : "pause"} size={26} /></button>}
-            <button className="icon-btn" onClick={mute} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted || !volume ? "muted" : "volume"} /></button>
-            <div className="seek w-20 hidden sm:flex" style={{ "--at": muted ? 0 : volume }}><div className="rail" />
-              <input type="range" min="0" max="1" step="0.02" aria-label="Volume" value={muted ? 0 : volume}
-                onChange={(e) => { video.current.volume = e.target.value; video.current.muted = false; }} /></div>
+            <button className="icon-btn" onClick={mute} aria-label={level ? "Mute" : "Unmute"}><Icon name={level ? "volume" : "muted"} /></button>
+            <div className="seek w-20 hidden sm:flex" style={{ "--at": level }}><div className="rail" />
+              <input type="range" min="0" max="1" step="0.02" aria-label="Volume" value={level}
+                onChange={(e) => setLevel(Number(e.target.value))} /></div>
             <span className="text-sm tabular-nums px-3 whitespace-nowrap"><span ref={clock}>{formatTime(media.time)}</span><span className="text-white/60"> / {formatTime(media.duration)}</span></span>
             <span className="flex-1" />
             {full && <FaceButtons session={session} faces={state.faces} />}
+            <SubtitleMenu session={session} captions={state.captions} isHost={isHost} size={textSize} onSize={setTextSize} />
+            {isHost && <SoundMenu session={session} sound={state.sound} />}
+            {media.hasVideo && <PictureMenu shape={shape} onShape={setShape} />}
             {isHost && <>
               <Picker label="Speed" value={media.rate} onPick={(v) => session.control("rate", v)} options={[2, 1.5, 1.25, 1, 0.75, 0.5].map((r) => [r, `${r}×`])} />
               <Picker label="Quality sent to viewers" value={state.quality} onPick={(v) => session.setQuality(v)} options={["2160", "1440", "1080", "720", "auto"].map((k) => [k, QUALITIES[k].label])} />
@@ -152,11 +161,7 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
 
 const Picker = ({ label, value, options, onPick }) => (
   <Menu label={label} trigger={options.find(([v]) => v === value)?.[1] ?? value} className="right-0 bottom-12 min-w-32">
-    {(close) => options.map(([v, text]) => (
-      <button key={v} aria-pressed={v === value} onClick={() => { onPick(v); close(); }}
-        className="flex w-full items-center justify-between gap-5 rounded px-3 h-9 text-sm hover:bg-white/10 transition-colors duration-150">
-        {text}<span className={v === value ? "" : "invisible"}><Icon name="check" size={16} /></span>
-      </button>))}
+    {(close) => <Options value={value} options={options} onPick={(v) => { onPick(v); close(); }} />}
   </Menu>
 );
 

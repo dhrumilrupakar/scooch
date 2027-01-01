@@ -47,8 +47,15 @@ In the Cloudflare dashboard, create a TURN key under **Realtime**, then set `CLO
 - **Use Chrome or Edge on a computer.** Safari can't capture a playing file. Firefox is untested for hosting.
 - **Your upload speed sets the limit.** Each viewer gets their own stream: about 8 Mbps at 1080p, 4.5 at 720p, 30 at 4K. A room holds up to 8 viewers, but a full one needs roughly 36 Mbps of upload even at 720p.
 - **Viewers see a re-encoded live stream**, not the original file, about one to two seconds behind you.
-- **AC3 and DTS sound doesn't play in browsers.** It's common in MKV files. The room detects it and shows an FFmpeg command that fixes the file on your computer.
+- **Dolby (AC3, E-AC3) sound works. DTS and TrueHD don't**, because browsers can't decode them. The room detects that and shows an FFmpeg command that fixes the file on your computer.
 - **Share only what you have the right to share.**
+
+## Sound, subtitles and picture
+
+- **Voices:** surround films keep their speech in a separate center channel, which WebRTC silently drops. Scooch mixes it back in, lifts it above the music, and evens out loud and quiet scenes. The host can switch this off under *Sound*.
+- **Audio tracks:** the host picks the language for everyone.
+- **Subtitles:** read from inside MP4 and MKV files (SRT, ASS, WebVTT, MP4 timed text), or from a separate file. Each person picks their own language and size. Picture-based subtitles (PGS, VobSub) are listed but can't be shown.
+- **Picture shape:** original, fill, zoom, stretch, 16:9, 21:9 or 4:3, for each person separately.
 
 ## Cameras and microphones
 
@@ -79,6 +86,8 @@ file > <video> > captureStream ====== WebRTC ======> <video>
 | `frontend/lib/host.js` | File capture, one connection per viewer, chat relay |
 | `frontend/lib/viewer.js` | Receiving, buffering, reconnecting |
 | `frontend/lib/rtc.js` | Quality levels, stereo sound, codec choice, statistics |
+| `frontend/lib/sound.js` | Surround mixing, voice boost, audio track switching |
+| `frontend/lib/subtitles.worker.js` | Finds subtitles inside MP4 and MKV files |
 | `frontend/lib/faces.js` | Cameras and microphones, one connection per pair of people |
 | `frontend/components/` | The interface |
 
@@ -89,6 +98,7 @@ From this folder:
 ```bash
 pip install pytest httpx playwright
 pytest tests/test_api.py
+python tests/e2e_viewing.py  # sound, subtitles, picture shape; also needs mkvmerge
 python tests/e2e_faces.py  # cameras and microphones, with simulated devices
 python tests/e2e.py        # streams real video between browsers; needs both servers, Chrome and FFmpeg
 ```
@@ -97,4 +107,4 @@ Set `CHROME` to your Chrome's path if Playwright doesn't find it.
 
 ## License
 
-MIT
+MIT. Uses [Mediabunny](https://mediabunny.dev) (MPL-2.0) to read audio tracks; its Dolby decoder is built from FFmpeg.
