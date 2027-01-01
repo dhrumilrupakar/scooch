@@ -5,7 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = "GET", body, token, keepalive, timeout = 12000 } = {}) {
+export async function api(path, { method = "GET", body, token, keepalive, timeout = 20000 } = {}) {
   let response;
   try {
     response = await fetch(`/api${path}`, {

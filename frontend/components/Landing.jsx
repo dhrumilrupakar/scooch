@@ -19,6 +19,7 @@ export default function Landing() {
   const [error, setError] = useState("");
   const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
 
+  useEffect(() => { api("/health", { timeout: 30000 }).catch(() => {}); }, []); // wakes an idle server before it is needed
   useEffect(() => { setHosting(canHost()); setForm((f) => ({ ...f, display_name: loadName() })); }, []);
   useEffect(() => {
     if (!file) return;
@@ -59,7 +60,7 @@ export default function Landing() {
   };
 
   return (
-    <div {...drop} className="relative overflow-hidden">
+    <div {...drop} className="relative overflow-clip">
       <header className="relative z-10 mx-auto max-w-6xl px-5 h-20 flex items-center justify-between gap-6"><Logo /><JoinByCode /></header>
       <main className="mx-auto max-w-6xl px-5 pt-2 pb-16">
         <div className="relative">

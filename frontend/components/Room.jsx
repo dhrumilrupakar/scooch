@@ -35,7 +35,7 @@ export default function Room({ session, onEnded }) {
   }
 
   return (
-    <div id="room" className={`relative h-dvh flex flex-col overflow-hidden ${full ? "bg-black" : ""}`}>
+    <div id="room" className={`relative h-dvh flex flex-col overflow-clip ${full ? "bg-black" : ""}`}>
       <div className={`absolute inset-0 ${full ? "hidden" : ""}`}><Glow video={video} strength={0.5} /></div>
       <header className={`relative z-40 h-14 shrink-0 items-center gap-1 pl-4 pr-2 ${full ? "hidden" : "flex"}`}>
         <h1 className="truncate font-semibold flex-1 min-w-0">{state.room?.name}</h1>
