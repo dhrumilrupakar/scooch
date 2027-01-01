@@ -1,0 +1,238 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { ACCEPT, formatTime } from "@/lib/media";
+import { QUALITIES } from "@/lib/rtc";
+import { Icon, Menu, Spinner } from "./ui";
+
+export function HostStage({ video, session, state }) {
+  const picker = useRef(null);
+  const [dragging, setDragging] = useState(false);
+  const { file, playback, problem, resume } = state;
+  useEffect(() => session.attach(video.current), [session]);
+  const choose = (files) => { if (files?.[0]) session.openFile(files[0]); };
+
+  return (
+    <Frame video={video} session={session} state={state} media={file && { title: file.name, ...playback }}
+      canControl={Boolean(file)} onPick={() => picker.current.click()}
+      dropProps={{
+        onDragOver: (e) => { e.preventDefault(); setDragging(true); },
+        onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); },
+        onDrop: (e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files); },
+      }}
+      footer={<><Notice problem={problem} onClose={file ? () => session.set({ problem: null }) : null} /><HostHealth state={state} /></>}>
+      <video ref={video} playsInline className="size-full object-contain" />
+      <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file"
+        onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
+      {(!file || dragging) && (
+        <div className={`absolute inset-0 z-20 flex flex-col justify-end items-start p-6 sm:p-10 bg-[#07080c] transition-shadow duration-300 ${dragging ? "!bg-black/80 shadow-[inset_0_0_0_3px_#fff]" : ""}`}>
+          {dragging ? <p className="wide text-3xl font-semibold">Drop to play</p> : <>
+            <h2 className="text-2xl sm:text-4xl font-semibold text-balance max-w-[22ch] break-words">{resume ? `Choose “${resume.name}” to carry on from ${formatTime(resume.time)}` : "Choose something to watch"}</h2>
+            <p className="mt-3 text-dim">MP4, MKV, MP3 and more. The file stays on this computer.</p>
+            <button className="btn-main mt-6" onClick={() => picker.current.click()}>Choose a file</button>
+          </>}
+        </div>
+      )}
+    </Frame>
+  );
+}
+
+export function ViewerStage({ video, session, state }) {
+  const [needsTap, setNeedsTap] = useState(false);
+  const { stream, media, status, attempts, people } = state;
+  const host = people.find((p) => p.role === "host")?.name ?? "the host";
+
+  useEffect(() => {
+    const v = video.current;
+    if (!stream || v.srcObject === stream) return;
+    v.srcObject = stream;
+    v.play().catch((error) => {
+      if (error.name !== "NotAllowedError") return; // replaced by a newer stream
+      // Browsers block sound until you interact with the page: show the picture meanwhile.
+      v.muted = true; v.play().catch(() => {}); setNeedsTap(true);
+    });
+  }, [stream, video]);
+  useEffect(() => { // phones pause video when the app goes to the background
+    const resume = () => { if (!document.hidden && video.current.srcObject) video.current.play().catch(() => {}); };
+    document.addEventListener("visibilitychange", resume);
+    return () => document.removeEventListener("visibilitychange", resume);
+  }, []);
+
+  let cover = null;
+  if (status === "waiting") cover = <><Spinner /><p>{host} isn't here right now. This starts again when they're back.</p></>;
+  else if (status === "connecting") cover = <><Spinner /><p>{attempts > 1 && media ? "Reconnecting…" : `Connecting to ${host}…`}</p>
+    {attempts > 2 && <p className="text-sm text-dim max-w-sm">This is taking longer than usual. One of your networks may be blocking direct connections. Switching from office or school Wi-Fi to a home network or phone hotspot often helps.</p>}</>;
+  else if (!media?.title) cover = <p>You're in. {host} is choosing something to watch.</p>;
+  else if (media.ended) cover = <p>That's the end.</p>;
+
+  return (
+    <Frame video={video} session={session} state={state} media={media?.title ? media : null}
+      canControl={status === "connected" && Boolean(media?.viewersControl)} footer={<ViewerHealth state={state} />}>
+      <video ref={video} playsInline autoPlay className="size-full object-contain" />
+      {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-lg p-6 bg-[#07080c]/80 backdrop-blur-md">{cover}</div>}
+      {!cover && media?.paused && <span className="wide absolute left-5 top-4 text-lg font-semibold pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
+      {needsTap && !cover && <button className="btn-main absolute z-20 left-1/2 top-6 -translate-x-1/2" onClick={() => { video.current.muted = false; video.current.play(); setNeedsTap(false); }}><Icon name="volume" />Turn on sound</button>}
+    </Frame>
+  );
+}
+
+function Frame({ video, session, state, media, canControl, onPick, dropProps, footer, children }) {
+  const frame = useRef(null), timer = useRef(null), clock = useRef(null);
+  const [idle, setIdle] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const isHost = Boolean(onPick);
+
+  const wake = () => { setIdle(false); clearTimeout(timer.current); timer.current = setTimeout(() => setIdle(true), 3000); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { // other code can mute the element, so follow it rather than assume
+    const v = video.current, sync = () => { setVolume(v.volume); setMuted(v.muted); };
+    v.addEventListener("volumechange", sync);
+    return () => v.removeEventListener("volumechange", sync);
+  }, [video]);
+
+  const toggle = () => canControl && session.control(media.paused || media.ended ? "play" : "pause");
+  const mute = () => { video.current.muted = !video.current.muted; };
+  const fullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (frame.current.requestFullscreen) frame.current.requestFullscreen().catch(() => {});
+    else video.current.webkitEnterFullscreen?.(); // iPhone
+  };
+  useEffect(() => {
+    const keys = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, button, summary, dialog")) return;
+      const skip = (s) => canControl && session.control("seek", media.time + s);
+      const action = { " ": toggle, k: toggle, f: fullscreen, m: mute, ArrowLeft: () => skip(-10), ArrowRight: () => skip(10) }[e.key];
+      if (action) { e.preventDefault(); wake(); action(); }
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
+
+  const hide = idle && media && !media.paused;
+  return <>
+    <div ref={frame} {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
+      className={`relative aspect-video lg:aspect-auto lg:flex-1 min-h-0 overflow-hidden fullscreen:bg-black ${hide ? "cursor-none" : ""}`}>
+      {media && !media.hasVideo && (
+        <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-[#07080c]/70">
+          <p className="wide text-3xl sm:text-5xl font-semibold break-words min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
+        </div>
+      )}
+      {children}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden z-20">
+        {state.reactions.map((r) => <div key={r.id} className="float-up absolute bottom-20 text-center" style={{ left: `${r.x}%` }}>
+          <div className="text-4xl">{r.emoji}</div><div className="text-xs bg-black/60 rounded px-1.5">{r.name}</div></div>)}
+      </div>
+      {media && (
+        <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 sm:px-5 pb-2 pt-16 transition-opacity duration-300 ${hide ? "opacity-0 focus-within:opacity-100" : ""}`}>
+          <Seek media={media} clock={clock} disabled={!canControl} onSeek={(t) => session.control("seek", t)} />
+          <div className="flex items-center gap-0.5 -mx-2">
+            {canControl && <button className="icon-btn !size-11 !text-white" onClick={toggle} aria-label={media.ended ? "Play again" : media.paused ? "Play" : "Pause"}>
+              <Icon name={media.ended ? "replay" : media.paused ? "play" : "pause"} size={26} /></button>}
+            <button className="icon-btn" onClick={mute} aria-label={muted ? "Unmute" : "Mute"}><Icon name={muted || !volume ? "muted" : "volume"} /></button>
+            <div className="seek w-20 hidden sm:flex" style={{ "--at": muted ? 0 : volume }}><div className="rail" />
+              <input type="range" min="0" max="1" step="0.02" aria-label="Volume" value={muted ? 0 : volume}
+                onChange={(e) => { video.current.volume = e.target.value; video.current.muted = false; }} /></div>
+            <span className="text-sm tabular-nums px-3 whitespace-nowrap"><span ref={clock}>{formatTime(media.time)}</span><span className="text-white/60"> / {formatTime(media.duration)}</span></span>
+            <span className="flex-1" />
+            {isHost && <>
+              <Picker label="Speed" value={media.rate} onPick={(v) => session.control("rate", v)} options={[2, 1.5, 1.25, 1, 0.75, 0.5].map((r) => [r, `${r}×`])} />
+              <Picker label="Quality sent to viewers" value={state.quality} onPick={(v) => session.setQuality(v)} options={["2160", "1440", "1080", "720", "auto"].map((k) => [k, QUALITIES[k].label])} />
+              <button className="icon-btn" onClick={onPick} aria-label="Choose another file" title="Choose another file"><Icon name="file" /></button>
+            </>}
+            <button className="icon-btn" onClick={fullscreen} aria-label="Full screen" title="Full screen"><Icon name="full" /></button>
+          </div>
+        </div>
+      )}
+    </div>
+    <div className="shrink-0">{footer}</div>
+  </>;
+}
+
+const Picker = ({ label, value, options, onPick }) => (
+  <Menu label={label} trigger={options.find(([v]) => v === value)?.[1] ?? value} className="right-0 bottom-12 min-w-32">
+    {(close) => options.map(([v, text]) => (
+      <button key={v} aria-pressed={v === value} onClick={() => { onPick(v); close(); }}
+        className="flex w-full items-center justify-between gap-5 rounded px-3 h-9 text-sm hover:bg-white/10 transition-colors duration-150">
+        {text}<span className={v === value ? "" : "invisible"}><Icon name="check" size={16} /></span>
+      </button>))}
+  </Menu>
+);
+
+// Viewers hear the position once a second. Counting between updates keeps the bar gliding.
+function Seek({ media, clock, disabled, onSeek }) {
+  const root = useRef(null), input = useRef(null), drag = useRef(null), latest = useRef(media);
+  latest.current = media;
+  const max = media.duration || 1;
+  useEffect(() => {
+    let frame, shown;
+    const draw = () => {
+      const m = latest.current;
+      const moved = m.paused || m.ended ? 0 : ((performance.now() - m.heardAt) / 1000) * m.rate;
+      const at = drag.current ?? Math.min(m.time + Math.min(moved, 3), m.duration || 1);
+      root.current.style.setProperty("--at", at / (m.duration || 1));
+      if (Math.floor(at) !== shown) {
+        shown = Math.floor(at);
+        if (clock.current) clock.current.textContent = formatTime(at);
+        input.current.setAttribute("aria-valuetext", formatTime(at));
+        if (drag.current == null) input.current.value = at;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [clock]);
+  const commit = () => {
+    if (drag.current == null) return;
+    const to = drag.current;
+    onSeek(to);
+    setTimeout(() => { if (drag.current === to) drag.current = null; }, 400); // hold until the jump has happened
+  };
+  return <div ref={root} className="seek"><div className="rail" />
+    <input ref={input} type="range" aria-label="Position" min="0" max={max} step="0.1" defaultValue={media.time} disabled={disabled}
+      onInput={(e) => { drag.current = Number(e.target.value); }} onPointerUp={commit} onKeyUp={commit} onBlur={commit} /></div>;
+}
+
+function Notice({ problem, onClose }) {
+  const [copied, setCopied] = useState(false);
+  if (!problem) return null;
+  const copy = async () => { try { await navigator.clipboard.writeText(problem.command); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
+  return (
+    <div role="alert" className="flex gap-3 p-4 bg-panel">
+      <div className="flex-1 min-w-0 space-y-2 text-sm">
+        <p>{problem.text}</p>
+        {problem.command && <div className="flex gap-2"><code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap rounded bg-bg px-3 py-2 font-mono text-xs select-all">{problem.command}</code>
+          <button className="btn-quiet !h-8 !px-3 text-xs" onClick={copy}>{copied ? "Copied" : "Copy"}</button></div>}
+        {problem.command && <p className="text-dim">Run it in a terminal from the file's folder. It needs the free tool FFmpeg.</p>}
+      </div>
+      {onClose && <button className="icon-btn" aria-label="Dismiss" onClick={onClose}><Icon name="close" size={18} /></button>}
+    </div>
+  );
+}
+
+const bar = "flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 text-sm text-white/65 tabular-nums min-h-11";
+const mbps = (kbps) => `${(kbps / 1000).toFixed(1)} Mbps`;
+
+function HostHealth({ state }) {
+  const live = Object.values(state.peers).filter((p) => p.status === "connected" && p.stats);
+  if (!live.length) return <p className={bar}>{state.people.length > 1 ? "Connecting your viewers…" : "Nobody's watching yet. Send the invite link to a friend."}</p>;
+  const total = live.reduce((sum, p) => sum + p.stats.kbps, 0);
+  const playing = state.file && !state.playback.paused && state.playback.hasVideo;
+  const lower = state.quality === "720" ? "Fewer viewers would help." : "Choosing 720p may look steadier.";
+  const limits = live.map((p) => p.stats.limit);
+  return <div className={bar}>
+    <span><span className="text-good" aria-hidden="true">● </span>{live.length} watching</span><span>Sending {mbps(total)}</span>
+    {playing && limits.includes("cpu") && <span className="text-warn">Your laptop is working at its limit. {lower} Plugging in the charger helps too.</span>}
+    {playing && !limits.includes("cpu") && limits.includes("bandwidth") && <span className="text-warn">Your upload speed is limiting quality. {lower}</span>}
+  </div>;
+}
+
+function ViewerHealth({ state }) {
+  const { stats, status, media } = state;
+  if (status !== "connected" || !stats) return <p className={bar}>{status === "connected" ? "Connected" : "Not connected"}</p>;
+  const quality = stats.loss > 5 || stats.rtt > 400 ? ["Weak connection", "text-bad"] : stats.loss > 1.5 || stats.rtt > 200 ? ["Fair connection", "text-warn"] : ["Good connection", "text-good"];
+  return <div className={bar}>
+    <span><span className={quality[1]} aria-hidden="true">● </span>{quality[0]}</span>
+    {media?.hasVideo && !media.paused && stats.height > 0 && <><span>{stats.width}×{stats.height}</span><span>{stats.fps} fps</span></>}
+    <span>{mbps(stats.kbps)}</span>{stats.relay && <span>Through relay</span>}
+  </div>;
+}

@@ -1,0 +1,101 @@
+"use client";
+import { useEffect, useRef } from "react";
+
+const PATHS = {
+  play: <path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none" />,
+  pause: <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />,
+  replay: <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" />,
+  volume: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z" fill="currentColor" /><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></>,
+  muted: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z" fill="currentColor" /><path d="m16 9.500 5 5m0-5-5 5" /></>,
+  full: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  file: <path d="M4 7a2 2 0 0 1 2-2h4l2 2.500h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />,
+  gear: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
+  link: <path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
+  chat: <path d="M5 5h14v11h-7l-4 3.500V16H5z" />,
+  send: <path d="M5 12h13M12.500 6l6 6-6 6" />,
+  exit: <path d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4M14 8l4 4-4 4M18 12H9" />,
+};
+export const Icon = ({ name, size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>
+);
+
+export const Logo = () => <span className="wide font-bold text-[17px]">scooch</span>;
+
+export const Field = ({ label, inputRef, ...props }) => (
+  <label className="block">
+    <span className="block mb-1.5 text-sm font-medium">{label}</span>
+    <input ref={inputRef} className="field" {...props} />
+  </label>
+);
+
+export const ErrorText = ({ children }) => children ? <p role="alert" className="text-sm text-bad">{children}</p> : null;
+export const Spinner = () => <span className="inline-block size-5 rounded-full border-2 border-white/25 border-t-white animate-spin" aria-hidden="true" />;
+
+export const Centered = ({ title, children }) => (
+  <main className="min-h-dvh grid place-items-center p-6">
+    <div className="w-full max-w-sm space-y-5">
+      <a href="/" className="text-dim hover:text-ink transition-colors duration-200"><Logo /></a>
+      <h1 className="text-3xl font-semibold text-balance break-words">{title}</h1>
+      {children}
+    </div>
+  </main>
+);
+
+// A <details> that behaves like a menu: closes on Escape, outside clicks, and after choosing.
+export function Menu({ label, trigger, className = "right-0 top-12", children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => {
+      if (!ref.current?.open) return;
+      if (e.key === "Escape") { ref.current.open = false; ref.current.querySelector("summary").focus(); }
+      if (e.type === "pointerdown" && !ref.current.contains(e.target)) ref.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, []);
+  return (
+    <details ref={ref} className="relative">
+      <summary className="icon-btn !w-auto min-w-10 px-2 text-sm font-medium" aria-label={label} title={label}>{trigger}</summary>
+      <div className={`menu ${className}`}>{typeof children === "function" ? children(() => { ref.current.open = false; }) : children}</div>
+    </details>
+  );
+}
+
+// Paints the surroundings with a tiny, heavily blurred copy of whatever is on screen.
+// Without a film it moves between the colors of a few imagined scenes.
+const SCENES = [["#16324a", "#2c6173", "#0c1420"], ["#5a3416", "#a8662c", "#1b110b"], ["#3a4456", "#8694a8", "#161b26"], ["#3b1d2b", "#7c3a45", "#140c14"]];
+export function Glow({ video, strength = 0.6, idle = false }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current, ctx = canvas.getContext("2d"), box = canvas.parentElement;
+    const fit = () => { canvas.style.transform = `scale(${box.clientWidth / 320}, ${box.clientHeight / 180})`; };
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let scene = 0, count = 0;
+    const paint = () => {
+      const v = video?.current;
+      if (v?.videoWidth && v.readyState >= 2) {
+        ctx.globalAlpha = 0.22; // blend with earlier frames so cuts glide instead of flicker
+        ctx.drawImage(v, 0, 0, 32, 18);
+        return;
+      }
+      ctx.globalAlpha = count ? 0.03 : 1;
+      if (!idle) { ctx.globalAlpha = 0.15; ctx.fillStyle = "#0b0d12"; ctx.fillRect(0, 0, 32, 18); return; }
+      if (still && count) return;
+      if (++count % 50 === 0) scene = (scene + 1) % SCENES.length;
+      const [left, middle, right] = SCENES[scene];
+      const g = ctx.createLinearGradient(0, 4, 32, 14);
+      g.addColorStop(0, left); g.addColorStop(0.45, middle); g.addColorStop(1, right);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 18);
+    };
+    paint();
+    const timer = setInterval(() => { if (!document.hidden) paint(); }, 100);
+    return () => { clearInterval(timer); observer.disconnect(); };
+  }, [video, idle]);
+  return <canvas ref={ref} width="32" height="18" aria-hidden="true" className="glow left-0 top-0" style={{ opacity: strength }} />;
+}

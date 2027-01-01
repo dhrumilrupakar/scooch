@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.vercel/
+.venv/
+__pycache__/
+backend/.data/
+.env
+.env.local
+*.log

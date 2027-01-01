@@ -1,0 +1,86 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { HostSession } from "@/lib/host";
+import { claimSeat, clearSeat, clearViewerSeat, loadName, loadSeat, saveName, saveSeat } from "@/lib/identity";
+import { canHost } from "@/lib/media";
+import { ViewerSession } from "@/lib/viewer";
+import Room from "./Room";
+import { Centered, ErrorText, Field, Spinner } from "./ui";
+
+// Decides what to show for a room link: the join form, the room itself, or why neither is possible.
+export default function RoomGate({ code }) {
+  const [seat, setSeat] = useState(undefined); // undefined = still looking
+  const [session, setSession] = useState(null);
+  const [blocked, setBlocked] = useState(null);
+
+  useEffect(() => setSeat(loadSeat(code)), [code]);
+
+  useEffect(() => {
+    if (!seat) return;
+    let cancelled = false, release, active;
+    (async () => {
+      if (!("RTCPeerConnection" in window)) return setBlocked("unsupported");
+      if (seat.role === "host" && !canHost()) return setBlocked("cant-host");
+      release = await claimSeat(seat.id);
+      if (cancelled) return release?.();
+      if (!release) {
+        if (seat.role === "host") return setBlocked("other-tab");
+        clearViewerSeat(code); // a duplicated tab gets its own seat
+        return setSeat(null);
+      }
+      active = seat.role === "host" ? new HostSession(seat) : new ViewerSession(seat);
+      active.start();
+      setSession(active);
+    })();
+    return () => { cancelled = true; active?.stop(); release?.(); setSession(null); };
+  }, [seat, code]);
+
+  if (blocked === "other-tab")
+    return <Centered title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab, or close it and reload this page.</p></Centered>;
+  if (blocked === "cant-host")
+    return <Centered title="This browser can't stream files"><p className="text-dim">Create the room from Chrome or Edge on a computer. You can still watch other people's rooms here.</p><a href="/" className="btn-quiet">Back to start</a></Centered>;
+  if (blocked === "unsupported")
+    return <Centered title="This browser can't show watch parties"><p className="text-dim">Open the link in an up-to-date Chrome, Edge, Firefox or Safari.</p></Centered>;
+  if (seat === null) return <JoinForm code={code} onSeat={(s) => { saveSeat(s); setSeat(s); }} />;
+  if (!session) return <Centered title="Opening the room…"><Spinner /></Centered>;
+  return <Room session={session} onEnded={() => clearSeat(code)} />;
+}
+
+function JoinForm({ code, onSeat }) {
+  const [info, setInfo] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = () => { setFailure(null); api(`/rooms/${encodeURIComponent(code)}`).then(setInfo, setFailure); };
+  useEffect(() => { setName(loadName()); load(); }, [code]); // eslint-disable-line
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setError("");
+    try {
+      const seat = await api(`/rooms/${code}/join`, { method: "POST", body: { display_name: name.trim(), password: password || null } });
+      saveName(name.trim());
+      onSeat(seat);
+    } catch (err) { setError(err.message); setBusy(false); }
+  }
+
+  if (failure?.status === 404)
+    return <Centered title="This room has closed"><p className="text-dim">Check the link with whoever sent it, or start a room of your own.</p><a className="btn-main" href="/">Start a room</a></Centered>;
+  if (failure) return <Centered title="Couldn't open the room"><p className="text-dim">{failure.message}</p><button className="btn-main" onClick={load}>Try again</button></Centered>;
+  if (!info) return <Centered title="Finding the room…"><Spinner /></Centered>;
+  return (
+    <Centered title={`Join “${info.name}”`}>
+      <p className="text-dim">Hosted by {info.host_name}</p>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Your name" required maxLength={32} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
+        {info.has_password && <Field label="Room password" type="password" required autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />}
+        <ErrorText>{error}</ErrorText>
+        <button className="btn-main w-full" disabled={busy}>{busy ? "Joining…" : "Join room"}</button>
+      </form>
+    </Centered>
+  );
+}
