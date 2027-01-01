@@ -37,14 +37,15 @@ export default function RoomGate({ code }) {
   }, [seat, code]);
 
   if (blocked === "other-tab")
-    return <Centered title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab, or close it and reload this page.</p></Centered>;
+    return <Centered title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab to control the film. To see what your friends see, join here as a viewer.</p>
+      <button className="btn-main w-full" onClick={() => { setBlocked(null); setSeat(null); }}>Join as a viewer</button></Centered>;
   if (blocked === "cant-host")
     return <Centered title="This browser can't stream files"><p className="text-dim">Create the room from Chrome or Edge on a computer. You can still watch other people's rooms here.</p><a href="/" className="btn-quiet">Back to start</a></Centered>;
   if (blocked === "unsupported")
     return <Centered title="This browser can't show watch parties"><p className="text-dim">Open the link in an up-to-date Chrome, Edge, Firefox or Safari.</p></Centered>;
   if (seat === null) return <JoinForm code={code} onSeat={(s) => { saveSeat(s); setSeat(s); }} />;
   if (!session) return <Centered title="Opening the room…"><Spinner /></Centered>;
-  return <Room session={session} onEnded={() => clearSeat(code)} />;
+  return <Room session={session} onEnded={() => (seat.role === "host" ? clearSeat : clearViewerSeat)(code)} />;
 }
 
 function JoinForm({ code, onSeat }) {
