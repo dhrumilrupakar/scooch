@@ -15,6 +15,7 @@ export default function Doors() {
     <div data-app="movies" className="relative min-h-dvh flex flex-col overflow-clip">
       <Light split near={near} />
       <div className="absolute inset-0 shade [--at:20%_38%] pointer-events-none" />
+      <div className="absolute inset-x-0 bottom-0 h-[24rem] bg-gradient-to-t from-bg/75 via-bg/50 to-transparent pointer-events-none" />
       <SiteNotice />
       <header className="relative z-20 shrink-0 h-20 px-5 sm:px-10 flex items-center justify-between gap-6">
         <p className="wide font-medium text-xl">scooch</p>
@@ -23,7 +24,7 @@ export default function Doors() {
       <main className="relative flex-1 flex flex-col justify-end px-5 sm:px-10">
         <div className="pt-8 pb-8 sm:pb-12 my-auto">
           <h1 className="display text-[clamp(2.9rem,6.6vw,6rem)] max-w-[11ch]">Press play together.</h1>
-          <p className="mt-5 text-lg text-dim max-w-[40ch] text-pretty">Watch films and play music with friends, wherever they are.</p>
+          <p className="mt-5 text-lg text-ink/80 max-w-[40ch] text-pretty">Watch films and play music with friends, wherever they are.</p>
         </div>
         <div className="grid md:grid-cols-2 border-t border-line">
           <Door href="/movies" {...lean(-1)} action="Watch a film" name="Scooch">Play a film from your laptop. Everyone sees it at once, and you can see each other.</Door>
@@ -43,7 +44,7 @@ function Door({ href, app, name, action, children, ...lean }) {
     <Link href={href} data-app={app} {...lean} className="group relative flex items-end justify-between gap-6 !bg-transparent py-7 sm:py-9 max-md:not-first:border-t md:not-first:border-l border-line md:not-first:pl-10 md:first:pr-10">
       <span className="block min-w-0">
         <h2 className={app ? "sign text-[2.6rem] sm:text-5xl" : "display text-4xl sm:text-[2.75rem]"}>{name}</h2>
-        <span className="mt-2.5 block text-dim max-w-[38ch] text-pretty transition-colors duration-500 group-hover:text-ink">{children}</span></span>
+        <span className="mt-2.5 block text-ink/75 max-w-[38ch] text-pretty transition-colors duration-500 group-hover:text-ink">{children}</span></span>
       <span className="btn-quiet shrink-0 group-hover:!bg-ink group-hover:!text-bg">{action}</span>
     </Link>
   );

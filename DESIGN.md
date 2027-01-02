@@ -34,7 +34,7 @@ Defined once in `app/globals.css`. `data-app="movies"` and `data-app="music"` sw
 - Main buttons and whatever is switched on are bone with dark text. Never a gradient.
 - The accent marks progress and who is talking.
 - Green, amber and red mean fine, careful and broken, always with words beside them.
-- Charts: #0fa79d for Scooch, #e0703a for OpenGarage. Checked for color blindness.
+- Charts: #119aa6 for Scooch, #c4703a for OpenGarage. Checked for color blindness.
 
 ## Glass
 

@@ -88,12 +88,12 @@ export default function Landing() {
           </div>
           {!file && <>
             <h1 className="display text-[clamp(2.9rem,6.2vw,5.75rem)] max-w-[10ch]">{dragging ? "Let it go here." : "Your film, everyone’s screen."}</h1>
-            <p className="mt-6 text-lg text-dim max-w-[40ch] text-pretty">{hosting
+            <p className="mt-6 text-lg text-ink/80 max-w-[40ch] text-pretty">{hosting
               ? "Friends open your link and watch it live, straight from your computer. Nothing is uploaded."
               : "To play your own films, open this page in Chrome or Edge on a computer. On this device you can join a friend’s room with their code."}</p>
             {hosting ? <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
               <button className="btn-main !h-12 !px-6" onClick={() => picker.current.click()}>Choose a film</button>
-              <span className="text-dim hidden sm:block">or drop it anywhere on this page</span>
+              <span className="text-ink/75 hidden sm:block">or drop it anywhere on this page</span>
             </div> : <div className="mt-8"><JoinByCode /></div>}
           </>}
           <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file" onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />

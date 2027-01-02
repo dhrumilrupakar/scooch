@@ -51,7 +51,7 @@ export default function JamLanding() {
         <h1 className="display text-[clamp(3.75rem,9.5vw,8.5rem)] !leading-[0.9] max-w-[3.8em]">
           <VariableProximity label={dragging ? "Drop them here." : "Pull up. Press play."} className="display !leading-[0.9]" fromFontVariationSettings="'wght' 450, 'wdth' 86" toFontVariationSettings="'wght' 250, 'wdth' 86" radius={200} falloff="gaussian" />
         </h1>
-        <p className="mt-6 text-lg text-dim max-w-[44ch] text-pretty">Open a room and send the link. Everyone adds songs from their own phone or laptop, you all hear the same moment, and the lights follow it.</p>
+        <p className="mt-6 text-lg text-ink/80 max-w-[44ch] text-pretty">Open a room and send the link. Everyone adds songs from their own phone or laptop, you all hear the same moment, and the lights follow it.</p>
         <form onSubmit={submit} aria-label="Your room" data-lens="" className="pane mt-9 max-w-4xl overflow-hidden rounded-[24px]"><div className="bg-black/30 p-5 sm:p-7">
           <div className="grid sm:grid-cols-3 gap-4">
             <Field label="Your name" required maxLength={32} autoComplete="nickname" {...bind("display_name")} />

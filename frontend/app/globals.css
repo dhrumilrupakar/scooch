@@ -58,7 +58,7 @@ button:not(:disabled), summary { cursor: pointer; }
   @media (min-width: 40rem) { .player { backdrop-filter: blur(28px) saturate(1.2) brightness(0.45); background: color-mix(in srgb, var(--bg) 55%, transparent); box-shadow: inset 0 0 0 1px #ffffff14; } }
   /* Keeps words readable wherever the light happens to be: dark behind the words, along the top, and at the foot. */
   .shade { background: radial-gradient(82% 82% at var(--at), color-mix(in srgb, var(--bg) 60%, transparent) 12%, transparent 72%), linear-gradient(#00000080, transparent 8rem), linear-gradient(0deg, #00000080, transparent 7rem); }
-  @media (max-width: 40rem) { .shade { background: linear-gradient(color-mix(in srgb, var(--bg) 35%, transparent), color-mix(in srgb, var(--bg) 35%, transparent) 26rem, color-mix(in srgb, var(--bg) 10%, transparent) 36rem, #00000080); } }
+  @media (max-width: 40rem) { .shade { background: linear-gradient(color-mix(in srgb, var(--bg) 42%, transparent), color-mix(in srgb, var(--bg) 42%, transparent) 26rem, color-mix(in srgb, var(--bg) 10%, transparent) 36rem, #00000080); } }
   /* A pane the flowing light is drawn through: lib/liquid.js bends the light at its edges. */
   .pane { box-shadow: inset 0 0 0 1px #ffffff14; }
 

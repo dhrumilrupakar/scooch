@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { Figure } from "./Admin";
 import { ErrorText, Spinner } from "./base";
 
-const SERIES = [["movie", "Scooch", "#0fa79d"], ["music", "OpenGarage", "#e0703a"]];
+const SERIES = [["movie", "Scooch", "#119aa6"], ["music", "OpenGarage", "#c4703a"]];
 const RANGES = [[7, "7 days"], [30, "30 days"], [90, "90 days"]];
 const day = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
