@@ -1,11 +1,10 @@
 // Turns files and links into songs for the queue: reads the title, artist and cover from the file itself.
-import { MAX_PICTURE, MAX_SECONDS, MAX_SONG, songType } from "./rules";
+import { MAX_PICTURE, songType } from "./rules";
 
 export async function readSong(file) {
   const type = songType(file.name);
   if (!type) throw new Error(`“${file.name}” isn't a song this room can play. MP3, M4A, FLAC, WAV and OGG work.`);
   if (!file.size) throw new Error(`“${file.name}” is empty.`);
-  if (file.size > MAX_SONG) throw new Error(`“${file.name}” is over 80 MB. An MP3 or M4A version will be much smaller.`);
   const song = { id: crypto.randomUUID(), kind: "file", type, size: file.size, seconds: 0, title: "", artist: "" };
   let cover = null;
   try {
@@ -17,12 +16,24 @@ export async function readSong(file) {
     const picture = tags.images?.find((i) => i.kind === "coverFront") ?? tags.images?.[0];
     if (picture) cover = await shrink(new Blob([picture.data], { type: picture.mimeType }), 128, 0.7).then(dataUrl).catch(() => null);
   } catch { /* an unusual file: the browser may still play it */ }
-  if (song.seconds > MAX_SECONDS) throw new Error(`“${file.name}” is longer than 15 minutes, which is the most a song can be here.`);
   if (!song.title) {
     const name = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").trim(), split = name.match(/^(?:\d+[ .-]+)?(.+?) - (.+)$/);
     [song.artist, song.title] = split ? [song.artist || split[1], split[2]] : [song.artist, name];
   }
   return { song, cover };
+}
+
+// A lossless file can be a hundred times what it needs to be on its way through the air. This makes a copy that
+// sounds the same to nearly everyone and arrives in seconds. The owner goes on hearing the original.
+export async function lighter(blob) {
+  const { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Output, WebMOutputFormat, canEncodeAudio } = await import("mediabunny");
+  if (!(await canEncodeAudio("opus", { bitrate: 256_000, numberOfChannels: 2, sampleRate: 48_000 }))) return null;
+  const output = new Output({ format: new WebMOutputFormat(), target: new BufferTarget() });
+  const conversion = await Conversion.init({ input: new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) }), output, audio: { codec: "opus", bitrate: 256_000, sampleRate: 48_000, numberOfChannels: 2 }, video: { discard: true }, tags: {}, showWarnings: false });
+  if (!conversion.isValid) return null;
+  await conversion.execute();
+  const light = new Blob([output.target.buffer], { type: "audio/webm" });
+  return light.size < blob.size ? light : null;
 }
 
 async function shrink(blob, size, quality) {

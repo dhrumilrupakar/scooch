@@ -149,7 +149,7 @@ def test_youtube_lookup(monkeypatch):
     host = create(kind="music")
     ask = lambda v, who=host: api.get(f"/api/rooms/{host['code']}/youtube/{v}", headers=auth(who))
     monkeypatch.setattr(main.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(json.dumps({"title": "Song", "author_name": "Band"}).encode()))
-    assert ask("dQw4w9WgXcQ").json() == {"title": "Song", "artist": "Band"}
+    assert ask("dQw4w9WgXcQ").json() == {"title": "Song", "artist": "Band", "tall": False}
     assert ask("nope").status_code == 422 and ask("dQw4w9WgXcQ", create()).status_code == 401
     def refuse(*a, **k): raise urllib.error.HTTPError("", 401, "", {}, None)
     monkeypatch.setattr(main.urllib.request, "urlopen", refuse)

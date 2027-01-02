@@ -1,7 +1,9 @@
 // What a music room is made of, and what anyone may ask of it. Guests' requests are checked by the host.
-import { youtubeId } from "./tube";
+import { isVideo } from "./links";
 
-export const MAX_SONG = 80e6, MAX_SECONDS = 15 * 60, MAX_QUEUE = 60, MAX_PICTURE = 3e6;
+// Songs may be any size a browser can hold; these only stop nonsense.
+export const MAX_SONG = 20e9, MAX_SECONDS = 24 * 3600, MAX_QUEUE = 200, MAX_PAST = 50, MAX_PICTURE = 3e6;
+export const REPEATS = ["off", "all", "one"];
 export const SCENES = [["liquid", "Liquid light"], ["garage", "The garage"], ["tunnel", "Night drive"], ["rain", "Rainy window"], ["aurora", "Northern lights"], ["lava", "Lava lamp"], ["picture", "Your picture"]];
 export const EFFECTS = [["drops", "Drops"], ["lasers", "Lasers"], ["disco", "Mirror ball"], ["smoke", "Smoke"], ["confetti", "Confetti on drops"]];
 export const FILTERS = [["none", "None"], ["tape", "Old tape"], ["mirror", "Kaleidoscope"], ["pixels", "Pixels"], ["heat", "Heat map"], ["mono", "Black and white"]];
@@ -17,9 +19,9 @@ export const LIGHTS = {
   snow: ["White light", ["#0b0e13", "#dfe9f5", "#6f87a6", "#ffffff"]],
 };
 export const DEFAULT_LOOK = { scene: "liquid", lights: "ember", filter: "none", effects: [], picture: null };
-export const emptyJam = { queue: [], now: null, look: DEFAULT_LOOK, open: false };
+export const emptyJam = { queue: [], now: null, past: [], shuffle: false, repeat: "off", look: DEFAULT_LOOK, open: false };
 
-const TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", weba: "audio/webm" };
+const TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", oga: "audio/ogg", weba: "audio/webm" };
 export const ACCEPT_SONGS = Object.keys(TYPES).map((e) => `.${e}`).join(",") + ",audio/*";
 export const songType = (name) => TYPES[name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase()];
 
@@ -32,7 +34,7 @@ export function cleanSong(song) {
   const common = { id: song.id, title: text(song.title, 200) || "Untitled", artist: text(song.artist, 100) };
   const seconds = Number(song.seconds) || 0;
   if (song.kind === "youtube")
-    return youtubeId(String(song.video)) === song.video ? { ...common, kind: "youtube", video: song.video, seconds: 0 } : null;
+    return isVideo(song.video) ? { ...common, kind: "youtube", video: song.video, seconds: 0, tall: song.tall === true } : null;
   if (song.kind !== "file" || !Object.values(TYPES).includes(song.type) || !(song.size > 0 && song.size <= MAX_SONG) || seconds < 0 || seconds > MAX_SECONDS) return null;
   return { ...common, kind: "file", type: song.type, size: song.size, seconds };
 }
@@ -51,5 +53,14 @@ export function cleanLook(change, look) {
 
 export const cleanCover = (url) => (typeof url === "string" && url.length < 24_000 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : null);
 
-// Most wanted first; equal votes keep the order they were added in.
-export const inOrder = (queue) => queue.map((song, i) => [song, i]).sort(([a, i], [b, j]) => b.votes.length - a.votes.length || i - j).map(([song]) => song);
+// Anything put next comes first, then the most wanted. Equal votes keep the order they stand in.
+export const inOrder = (queue) => queue.map((song, i) => [song, i])
+  .sort(([a, i], [b, j]) => Boolean(b.pin) - Boolean(a.pin) || (a.pin ? 0 : b.votes.length - a.votes.length) || i - j).map(([song]) => song);
+
+export const shuffled = (list) => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+};
+// A song that has been played, ready to stand in line again.
+export const fresh = (song) => { const { pin, ...rest } = song; return { ...rest, votes: [] }; };

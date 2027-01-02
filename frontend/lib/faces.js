@@ -20,6 +20,37 @@ export class Faces {
     this.shared = new MediaStream(); // one stream id keeps lips and voice together
     this.people = [];
     this.failures = new Map();
+    this.talked = new Map(); // who -> when they were last heard
+  }
+
+  // ---------- who is talking ----------
+
+  // Checked many times a second while anyone could be heard, and held for a moment so a breath doesn't count as silence.
+  hear() {
+    const now = performance.now();
+    for (const link of this.links.values()) {
+      const heard = link.pc?.connectionState === "connected" && link.pc.getReceivers().find((r) => r.track.kind === "audio")?.getSynchronizationSources?.()[0];
+      const news = heard && heard.timestamp !== link.heardAt;
+      if (news) link.heardAt = heard.timestamp;
+      if (news && heard.audioLevel > 0.012 && this.people.some((p) => p.id === link.id && p.mic)) this.talked.set(link.id, now);
+    }
+    if (this.meter) {
+      this.meter.node.getFloatTimeDomainData(this.meter.data);
+      if (Math.sqrt(this.meter.data.reduce((sum, v) => sum + v * v, 0) / this.meter.data.length) > 0.02) this.talked.set(this.me, now);
+    }
+    const speaking = [...this.talked].filter(([id, at]) => now - at < 900 && (id === this.me || this.links.has(id))).map(([id]) => id).sort();
+    if (speaking.join() !== this.state.speaking.join()) { this.set({ speaking }); this.onSpeaking?.(); }
+  }
+  // Your own voice, measured on this device only.
+  watch(track) {
+    this.meter?.ctx.close().catch(() => {}); this.meter = null; this.talked.delete(this.me);
+    if (!track) return;
+    try {
+      const ctx = new AudioContext(), node = ctx.createAnalyser();
+      node.fftSize = 1024;
+      ctx.createMediaStreamSource(new MediaStream([track])).connect(node);
+      this.meter = { ctx, node, data: new Float32Array(1024) };
+    } catch {}
   }
 
   get state() { return this.session.state.faces; }
@@ -43,6 +74,7 @@ export class Faces {
       if (this.stopped) return raw.stop();
       track.contentHint = what === "cam" ? "motion" : "speech";
       this.local[kind] = track;
+      if (what === "mic") this.watch(track);
       this.changed({ busy: null, [what]: true });
       this.session.report?.(what === "cam" ? "camera" : "mic");
     } catch (error) {
@@ -60,7 +92,7 @@ export class Faces {
     const kind = KINDS[what];
     this.local[kind]?.stop();
     this.local[kind] = null;
-    if (what === "cam") this.style?.stop();
+    if (what === "cam") this.style?.stop(); else this.watch(null);
     this.changed({ [what]: false });
   }
 
@@ -207,7 +239,9 @@ export class Faces {
   // ---------- upkeep, twice a second ----------
 
   tick() {
-    const now = performance.now(), speaking = [];
+    const now = performance.now();
+    this.listening ??= setInterval(() => (this.links.size || this.meter) && this.hear(), 100);
+    this.hear();
     for (const link of [...this.links.values()]) {
       const state = link.pc?.connectionState;
       const limit = state === "failed" ? 2000 : state === "disconnected" ? 8000 : RETRY_AFTER;
@@ -217,17 +251,15 @@ export class Faces {
         else { this.send(link.id, { k: "retry", sid: link.sid }); link.since = now; }
         continue;
       }
-      const heard = link.pc?.getReceivers().find((r) => r.track.kind === "audio")?.getSynchronizationSources?.()[0];
-      if (heard?.audioLevel > 0.02) speaking.push(link.id);
     }
     const links = {};
     for (const [id, link] of this.links)
       links[id] = link.pc?.connectionState === "connected" ? "connected" : this.failures.get(id) ? "blocked" : "connecting";
     if (JSON.stringify(links) !== JSON.stringify(this.state.links)) this.set({ links });
-    if (speaking.join() !== this.state.speaking.join()) this.set({ speaking });
   }
 
   stop() {
+    clearInterval(this.listening); this.watch(null);
     for (const kind of ["audio", "video"]) this.local[kind]?.stop();
     this.style?.stop();
     this.links.forEach((link) => link.pc?.close());

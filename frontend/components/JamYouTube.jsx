@@ -30,8 +30,14 @@ export function YouTubeBrowser({ session, clientId, onClose }) {
   }
   async function add(item) {
     setAdded((a) => ({ ...a, [item.video]: "busy" })); setError("");
-    try { await session.music.addVideo(item.video); setAdded((a) => ({ ...a, [item.video]: "done" })); }
+    try { await session.music.addVideos([item]); setAdded((a) => ({ ...a, [item.video]: "done" })); }
     catch (e) { setError(e.message); setAdded((a) => ({ ...a, [item.video]: null })); }
+  }
+
+  async function addAll() {
+    const some = list.items.filter((v) => !added[v.video]); setError("");
+    setAdded((a) => ({ ...a, ...Object.fromEntries(some.map((v) => [v.video, "busy"])) }));
+    try { await session.music.addVideos(some); setAdded((a) => ({ ...a, ...Object.fromEntries(some.map((v) => [v.video, "done"])) })); } catch (e) { setError(e.message); setAdded({}); }
   }
 
   return (
@@ -39,6 +45,7 @@ export function YouTubeBrowser({ session, clientId, onClose }) {
       <div className="shrink-0 flex items-center gap-1 pl-2 pr-4">
         <button className="icon-btn" aria-label={place ? "Back to playlists" : "Back to the queue"} onClick={() => (place ? home() : onClose())}><Icon name="back" size={18} /></button>
         <h2 className="flex-1 min-w-0 truncate font-semibold">{place?.title ?? "Your YouTube"}</h2>
+        {on && place && list?.items.length > 1 && <button className="btn-quiet !h-9 !px-3.5 mr-2 text-sm" disabled={list.items.every((v) => added[v.video])} onClick={addAll}>Add all</button>}
         {on && <button className="text-sm text-dim hover:text-ink" onClick={() => { disconnect(); session.music.tube.personal = false; setOn(false); setList(null); setPlace(null); }}>Disconnect</button>}
       </div>
       {!on ? (

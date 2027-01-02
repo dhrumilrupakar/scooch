@@ -37,6 +37,7 @@ function sweep(db) {
 
 export const songs = {
   async put(id, blob) {
+    if (blob.size > 400e6) return void memory.set(id, blob); // a file this size stays where it is on disk; a copy would take too long
     try { if (await run("readwrite", (s) => s.put({ blob, at: Date.now() }, id))) return; } catch {} // disk full
     memory.set(id, blob);
   },

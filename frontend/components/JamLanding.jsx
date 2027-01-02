@@ -5,7 +5,7 @@ import { recheckAccount, useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { handOver } from "@/lib/handoff";
 import { loadName, saveName, saveSeat } from "@/lib/identity";
-import { ACCEPT_SONGS, songType } from "@/lib/music/rules";
+import { ACCEPT_SONGS, MAX_QUEUE, songType } from "@/lib/music/rules";
 import { Light } from "./Light";
 import VariableProximity from "./react-bits/VariableProximity";
 import { JoinByCode } from "./JoinByCode";
@@ -26,14 +26,14 @@ export default function JamLanding() {
   function choose(files) {
     const good = [...files].filter((f) => songType(f.name));
     setError(good.length < files.length ? "Some files were left out. MP3, M4A, FLAC, WAV and OGG work." : "");
-    setSongs((s) => [...s, ...good].slice(0, 60));
+    setSongs((s) => [...s, ...good].slice(0, MAX_QUEUE));
   }
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setError("");
     try {
       const who = form.display_name.trim();
-      const seat = await api("/rooms", { method: "POST", body: { kind: "music", display_name: who, name: form.name.trim() || `${who}'s garage`.slice(0, 60), password: form.password || null } });
+      const seat = await api("/rooms", { method: "POST", body: { kind: "music", display_name: who, name: form.name.trim() || `${who}'s garage`.slice(0, MAX_QUEUE), password: form.password || null } });
       saveName(who); saveSeat(seat);
       handOver(songs);
       router.push(`/r/${seat.code}`);

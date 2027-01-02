@@ -296,12 +296,12 @@ def youtube_info(code: str, video: str, token: Token):
         _, me = member(tx, code, token)
     if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video):
         raise HTTPException(422, "That doesn't look like a YouTube link.")
-    limit(f"youtube:{me['id']}", 60, 600)
+    limit(f"youtube:{me['id']}", 400, 600)
     query = urllib.parse.urlencode({"format": "json", "url": f"https://www.youtube.com/watch?v={video}"})
     try:
         with urllib.request.urlopen(f"https://www.youtube.com/oembed?{query}", timeout=6) as response:
             found = json.load(response)
-        return {"title": str(found["title"])[:200], "artist": str(found["author_name"])[:100]}
+        return {"title": str(found["title"])[:200], "artist": str(found["author_name"])[:100], "tall": int(found.get("height") or 0) > int(found.get("width") or 0)}
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
             raise HTTPException(409, "This video's owner doesn't allow it on other websites. Try another upload of the song.")

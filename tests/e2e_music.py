@@ -237,16 +237,18 @@ async def main():
         await host.get_by_role("button", name="Chat", exact=True).click()
         await host.get_by_role("log").get_by_text("what a set").wait_for(timeout=5000)
         check("chat works", True)
-        kept = await host.evaluate("() => new Promise(r => { const q = indexedDB.open('opengarage', 1); q.onsuccess = () => { const c = q.result.transaction('songs').objectStore('songs').count(); c.onsuccess = () => r(c.result); }; })")
-        check("played songs aren't left behind on the device", kept <= 1, f"{kept} kept (the wall picture)")
         await host.get_by_role("button", name="Close room").click()
         await host.get_by_role("alertdialog").get_by_role("button", name="Close room").click()
         await ben.get_by_text("The host closed the garage").wait_for(timeout=10000)
         check("closing the room tells everyone", True)
+        await asyncio.sleep(1)
+        kept = await host.evaluate("() => new Promise(r => { const q = indexedDB.open('opengarage', 1); q.onsuccess = () => { const c = q.result.transaction('songs').objectStore('songs').count(); c.onsuccess = () => r(c.result); }; })")
+        check("closing the room clears its songs off the device", kept == 0, f"{kept} kept")
         check("no script errors", not errors, errors[:5])
         await browser.close()
     print(f"\n{len(failures)} failed" if failures else "\nAll passed")
     sys.exit(bool(failures))
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

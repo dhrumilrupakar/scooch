@@ -22,17 +22,22 @@ export class Courier {
     const now = performance.now();
     if (!file) { this.wanted = this.incoming = null; return; }
     if (this.wanted?.id === file.id && now - this.heard < STALLED) return;
-    this.wanted = file;
+    this.wanted = { ...file };
     this.incoming = null;
     this.heard = now;
-    this.note({ want: file.id });
+    this.note({ want: file.id, full: Boolean(file.full) });
   }
 
   onNote(text) {
     let message;
     try { message = JSON.parse(text); } catch { return; }
-    if (typeof message?.want === "string") this.serve(message.want);
-    if (message?.file && message.file === this.wanted?.id) { this.heard = performance.now(); this.incoming = { pieces: [], size: 0 }; }
+    if (typeof message?.want === "string") this.serve(message.want, message.full === true);
+    if (message?.soon && message.soon === this.wanted?.id) this.heard = performance.now();
+    if (message?.file && message.file === this.wanted?.id) {
+      this.heard = performance.now();
+      if (Number.isFinite(message.size)) { this.wanted.size = message.size; this.wanted.type = /^audio\/|^image\//.test(message.type) ? message.type : this.wanted.type; } // a lighter copy, perhaps
+      this.incoming = { pieces: [], loose: 0, size: 0 };
+    }
     if (message?.end && message.end === this.wanted?.id && this.incoming) {
       const { id, size, type } = this.wanted, got = this.incoming;
       this.wanted = this.incoming = null;
@@ -46,17 +51,19 @@ export class Courier {
     incoming.size += data.byteLength;
     if (incoming.size > wanted.size) { this.incoming = null; return; } // more than was announced
     incoming.pieces.push(data);
+    if (++incoming.loose === 512) { const tail = incoming.pieces.splice(-512); incoming.pieces.push(new Blob(tail)); incoming.loose = 0; } // blobs may live on disk
     this.heard = performance.now();
     this.progress?.(wanted.id, incoming.size / wanted.size);
   }
 
   // ---------- sending ----------
 
-  async serve(id) {
+  async serve(id, full) {
     const turn = (this.turn = {});
-    const blob = await this.find(id);
+    const patience = setInterval(() => this.turn === turn && this.note({ soon: id }), 4000); // making a copy takes a while
+    const blob = await this.find(id, full).finally(() => clearInterval(patience));
     if (!blob || this.turn !== turn) return; // not here yet: they will ask again
-    this.note({ file: id });
+    this.note({ file: id, size: blob.size, type: blob.type });
     try {
       for (let at = 0; at < blob.size; at += PIECE * 16) {
         const part = await blob.slice(at, at + PIECE * 16).arrayBuffer();

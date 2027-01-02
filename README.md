@@ -102,9 +102,13 @@ Headphones are best. Browsers filter the film's sound out of your microphone, bu
 
 ## OpenGarage
 
-- **Songs:** MP3, M4A, FLAC, WAV and OGG, up to 15 minutes and 80 MB. The file itself travels to each person in full quality, so the host's connection is busy for seconds, not for the whole song. Queued songs are kept in the browser's storage and removed once played.
+- **Songs:** MP3, M4A, FLAC, WAV and OGG of any length and size. Songs are decoded in full, which keeps everyone in step to a few milliseconds; ones too long for memory play from disk, within about a tenth of a second. Lossless files over 30 MB travel as a 256 kbps Opus copy made on the owner's computer, unless the other browser can't play that. Songs stay in the browser's storage while the room is open, so you can go back to them, and are removed when it closes.
+- **The player:** previous, next, 10 seconds back and forward, shuffle, repeat all and repeat one. The bar shows where the sound or YouTube's picture really is, not where it should be.
+- **Links:** any number of YouTube and YouTube Music links in one paste, and whole public playlists, read by YouTube's own player, so no key is needed.
+- **Playlists:** saved in the browser (`playlists.js`), with copies of the files you brought yourself.
+- **The stage:** `layout.js` gives cameras a side of their own, so nothing ever covers the video. Drag a camera to another side, or use the Layout menu.
 - **Timing:** each browser measures how far its clock is from the host's, decodes the whole song, and corrects small differences by playing up to 0.6% faster or slower. In tests three devices on one computer stayed within 10 ms.
-- **YouTube:** plays in YouTube's own player, which has to stay visible. Its sound can't be analysed, so somebody taps the beat.
+- **YouTube:** plays in YouTube's own player, which has to stay visible. Its sound can't be analysed, so somebody taps the beat. Pressing YouTube's own picture works like our play button.
 - **Lights:** every song is analysed once for beats, loudness and drops (`beats.worker.js`), and the room is drawn by a shader (`shaders.js`). *Calm lights* keeps the color and removes the flashing; it starts on for people whose system asks for reduced motion.
 - **Cameras:** looks and backgrounds are added on your own device before anything is sent. The background model is served by this site.
 

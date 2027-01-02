@@ -17,7 +17,7 @@ export class JamGuest extends GuestSession {
   onExtraChannel(channel) {
     if (channel.label !== "files") return;
     this.files = new Courier(channel, {
-      find: (id) => this.music.find(id),
+      find: (id, full) => this.music.find(id, full),
       arrived: (id, blob) => this.music.arrived(id, blob),
       progress: (id, part) => this.music.onProgress(id, part),
     });
@@ -52,7 +52,8 @@ export class JamGuest extends GuestSession {
   collect() {
     const { now, queue, look } = this.state.jam;
     const files = [now?.song, look.picture && { ...look.picture, type: "image/jpeg" }, ...queue.filter((s) => s.ready).slice(0, 3)];
-    this.files?.want(files.find((f) => f?.size && !this.music.here.has(f.id)) ?? null);
+    const next = files.find((f) => f?.size && !this.music.here.has(f.id));
+    this.files?.want(next ? { ...next, full: this.music.full.has(next.id) } : null);
   }
 
   onSteady() {

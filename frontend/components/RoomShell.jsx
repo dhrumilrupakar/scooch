@@ -37,7 +37,7 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
   return (
     <div id="room" data-app={app} className={`relative h-dvh flex flex-col overflow-clip ${full ? "!bg-black" : ""}`}>
       {backdrop}
-      <header className={`relative z-40 h-16 shrink-0 items-center gap-2 pl-4 sm:pl-5 pr-3 ${full ? "hidden" : "flex"}`}>
+      <header className={`relative z-40 h-16 [@media(max-height:30rem)]:h-12 shrink-0 items-center gap-2 pl-4 sm:pl-5 pr-3 ${full ? "hidden" : "flex"}`}>
         <div className="flex-1 min-w-0">
           <h1 className={app === "music" ? "sign !font-medium text-[1.4rem] !leading-6 truncate" : "text-base leading-5 font-semibold truncate"}>{state.room?.name}</h1>
           {status}
@@ -71,7 +71,7 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
         </aside>
       </div>
 
-      <footer className={`relative z-40 shrink-0 items-center justify-center gap-1.5 sm:gap-3 px-1.5 lg:px-4 pt-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] ${full ? "hidden" : "flex"}`}>
+      <footer className={`relative z-40 shrink-0 items-center justify-center gap-1.5 sm:gap-3 px-1.5 lg:px-4 pt-3 [@media(max-height:30rem)]:pt-0 pb-[max(0.625rem,env(safe-area-inset-bottom))] ${full ? "hidden" : "flex"}`}>
         <div className="hidden lg:block flex-1" />
         <div className="dock glass-deep">
         <FaceButtons session={session} faces={state.faces} dock />

@@ -62,6 +62,7 @@ Same skeleton for both apps, so learning one teaches the other.
 
 - **Top:** the room's name, how the connection is, invite, settings.
 - **Middle:** the stage. It always gets the most space.
+- **Cameras beside, never on top.** They get a side of their own and the video takes what is left. A panel with tabs keeps one size, whichever tab is open.
 - **Dock:** two glass capsules. Your microphone, camera, reactions and leave in one, the panels in the other.
 - **Side panel:** queue, chat or people, one at a time. Slides up from the bottom on a phone.
 
