@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useAccount } from "@/lib/account";
+import { recheckAccount, useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { handOver } from "@/lib/handoff";
 import { loadName, saveName, saveSeat } from "@/lib/identity";
@@ -56,7 +56,7 @@ export default function Landing() {
       saveName(who); saveSeat(seat);
       handOver(file && [file]);
       router.push(`/r/${seat.code}`);
-    } catch (err) { setError(err.message); setBusy(false); }
+    } catch (err) { setError(err.message); setBusy(false); if (err.status === 401) recheckAccount(); }
   }
 
   const drop = hosting && {

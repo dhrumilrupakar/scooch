@@ -62,9 +62,10 @@ def stats(days: int = 30):
 def users(search: str = ""):
     like = "%" + search.strip().lower()[:100].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     with db.tx() as tx:
-        found = tx.all("""SELECT id, name, email, provider, created_at, last_login, blocked FROM wp_users
+        found = tx.all("""SELECT id, name, email, provider, created_at, last_login, blocked,
+                            (SELECT COUNT(*) FROM wp_sessions s WHERE s.user_id = wp_users.id AND s.expires_at > ?) AS devices FROM wp_users
                           WHERE email LIKE ? ESCAPE '\\' OR LOWER(name) LIKE ? ESCAPE '\\'
-                          ORDER BY last_login DESC LIMIT 100""", like, like)
+                          ORDER BY last_login DESC LIMIT 100""", time.time(), like, like)
     return {"users": [{**u, "blocked": bool(u["blocked"])} for u in found]}
 
 
@@ -83,6 +84,14 @@ def block(user_id: str, body: Block, me: Admin):
                     delete_room(tx, person["room_code"])
                 else:
                     remove_person(tx, person["room_code"], person["id"])
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/signout")
+def sign_out(user_id: str, me: Admin):
+    """Every device of theirs. An admin doing this to themselves keeps the device they're on."""
+    with db.tx() as tx:
+        tx.run("DELETE FROM wp_sessions WHERE user_id = ? AND token_hash <> ?", user_id, me["token_hash"])
     return {"ok": True}
 
 

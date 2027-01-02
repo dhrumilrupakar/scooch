@@ -26,7 +26,10 @@ from db import Tx, db
 log = logging.getLogger("scooch")
 router = APIRouter(prefix="/api/auth")
 
-SESSION_DAYS = 30
+SESSION_DAYS = 30   # a device that isn't used for this long is signed out
+SESSION_MAX_DAYS = 90  # and every device signs in afresh after this, however often it is used
+SESSION_LIMIT = 10  # devices at once for one account; the one left alone the longest makes room
+TOUCH_MINUTES = 10  # how often "last used" is written down
 ADMIN_HOURS = 12  # admins prove who they are again after this long, so an old cookie is worth little
 ATTEMPT_MINUTES = 10
 
@@ -90,8 +93,28 @@ def unb64(text: str) -> bytes:
 def find_user(tx: Tx, token: str | None) -> dict | None:
     if not token:
         return None
-    return tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked, s.expires_at FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
-                     WHERE s.token_hash = ? AND s.expires_at > ?""", sha(token), time.time())
+    now = time.time()
+    user = tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked, s.token_hash, s.expires_at, s.created_at, s.last_seen
+                     FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
+                     WHERE s.token_hash = ? AND s.expires_at > ?""", sha(token), now)
+    if user and now - (user["last_seen"] or 0) > TOUCH_MINUTES * 60:
+        tx.run("UPDATE wp_sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?", now,
+               min(now + SESSION_DAYS * 86400, began(user) + SESSION_MAX_DAYS * 86400), user["token_hash"])
+    return user
+
+
+def began(session: dict) -> float:
+    """When this device signed in. Sessions from before that was written down lasted exactly SESSION_DAYS."""
+    return session["created_at"] or session["expires_at"] - SESSION_DAYS * 86400
+
+
+def device(agent: str | None) -> str:
+    """"Chrome on Windows": enough to recognise your own laptop by, and all we keep about it."""
+    first = lambda names: next((name for mark, name in names if mark in (agent or "")), None)
+    browser = first([("Edg", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox", "Firefox"), ("FxiOS", "Firefox"),
+                     ("CriOS", "Chrome"), ("Chrome", "Chrome"), ("Safari", "Safari")])
+    system = first([("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("CrOS", "Chromebook"), ("Macintosh", "Mac"), ("Linux", "Linux")])
+    return f"{browser} on {system}" if browser and system else browser or system or "Unknown device"
 
 
 def signed_in(scooch_session: Annotated[str | None, Cookie()] = None) -> dict | None:
@@ -114,7 +137,7 @@ def is_admin(user: dict | None) -> bool:
 
 
 def signed_in_lately(user: dict) -> bool:
-    return user["expires_at"] - SESSION_DAYS * 86400 > time.time() - ADMIN_HOURS * 3600
+    return began(user) > time.time() - ADMIN_HOURS * 3600
 
 
 SignedIn = Annotated[dict | None, Depends(signed_in)]
@@ -167,7 +190,9 @@ def start(provider: str, next: str = "/"):
 
 @router.get("/{provider}/callback")
 def callback(provider: str, code: str = "", state: str = "", error: str = "",
-             scooch_login: Annotated[str | None, Cookie()] = None):
+             scooch_login: Annotated[str | None, Cookie()] = None,
+             scooch_session: Annotated[str | None, Cookie()] = None,
+             user_agent: Annotated[str | None, Header()] = None):
     try:
         attempt = json.loads(unb64(scooch_login or ""))
         assert attempt["provider"] == provider and hmac.compare_digest(attempt["state"], state)
@@ -198,11 +223,14 @@ def callback(provider: str, code: str = "", state: str = "", error: str = "",
                          ON CONFLICT (provider, subject) DO UPDATE SET
                            email = excluded.email, name = excluded.name, last_login = excluded.last_login
                          RETURNING id""", uuid.uuid4().hex, provider, str(claims["sub"]), email, name, now, now)
-        tx.run("DELETE FROM wp_sessions WHERE expires_at < ?", now)
-        tx.run("INSERT INTO wp_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-               sha(token), user["id"], now + SESSION_DAYS * 86400)
+        # A new key for every sign-in: whatever this browser carried before stops working.
+        tx.run("DELETE FROM wp_sessions WHERE expires_at < ? OR token_hash = ?", now, sha(scooch_session or ""))
+        tx.run("INSERT INTO wp_sessions (token_hash, user_id, expires_at, created_at, last_seen, device) VALUES (?, ?, ?, ?, ?, ?)",
+               sha(token), user["id"], now + SESSION_DAYS * 86400, now, now, device(user_agent))
+        for old in sessions_of(tx, user["id"])[SESSION_LIMIT:]:
+            tx.run("DELETE FROM wp_sessions WHERE token_hash = ?", old["token_hash"])
     response = back(path)
-    response.set_cookie("scooch_session", token, max_age=SESSION_DAYS * 86400,
+    response.set_cookie("scooch_session", token, max_age=SESSION_MAX_DAYS * 86400,
                         httponly=True, secure=secure(), samesite="lax", path="/")
     return response
 
@@ -213,6 +241,44 @@ def logout(scooch_session: Annotated[str | None, Cookie()] = None):
         with db.tx() as tx:
             tx.run("DELETE FROM wp_sessions WHERE token_hash = ?", sha(scooch_session))
     return signed_out()
+
+
+def sessions_of(tx: Tx, user_id: str) -> list[dict]:
+    """Newest use first."""
+    return tx.all("""SELECT token_hash, device, created_at, last_seen, expires_at FROM wp_sessions
+                     WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_seen, 0) DESC""", user_id, time.time())
+
+
+# A session is named by the start of its scrambled key, which is no help in guessing the key.
+def nickname(token_hash: str) -> str:
+    return token_hash[:20]
+
+
+@router.get("/sessions")
+def sessions(user: SignedIn):
+    if not user:
+        return {"now": time.time(), "sessions": []}
+    with db.tx() as tx:
+        found = sessions_of(tx, user["id"])
+    return {"now": time.time(), "sessions": [
+        {"id": nickname(s["token_hash"]), "device": s["device"] or "Unknown device", "signed_in": began(s),
+         "last_used": s["last_seen"] or began(s), "this": s["token_hash"] == user["token_hash"]} for s in found]}
+
+
+@router.delete("/sessions", dependencies=[Depends(same_site)])
+def end_other_sessions(user: SignedIn):
+    if user:
+        with db.tx() as tx:
+            tx.run("DELETE FROM wp_sessions WHERE user_id = ? AND token_hash <> ?", user["id"], user["token_hash"])
+    return {"ok": True}
+
+
+@router.delete("/sessions/{name}", dependencies=[Depends(same_site)])
+def end_session(name: str, user: SignedIn):
+    if user:  # only ever one of your own, and gone already is as good as gone now
+        with db.tx() as tx:
+            tx.run("DELETE FROM wp_sessions WHERE user_id = ? AND SUBSTR(token_hash, 1, 20) = ?", user["id"], name)
+    return {"ok": True}
 
 
 @router.delete("/me", dependencies=[Depends(same_site)])

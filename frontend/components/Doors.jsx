@@ -1,15 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { useState } from "react";
 import { JoinByCode } from "./JoinByCode";
+import { Foot } from "./Foot";
 import { Light } from "./Light";
 import { AccountMenu, SiteNotice } from "./SignIn";
 
 // Two names over one body of dark liquid. Whichever you lean towards, the light drifts to that side.
 export default function Doors() {
   const [near, setNear] = useState(0);
-  useEffect(() => { api("/health", { timeout: 30000 }).catch(() => {}); }, []); // wakes an idle server before it is needed
   const lean = (side) => ({ onPointerEnter: () => setNear(side), onPointerLeave: () => setNear(0), onFocus: () => setNear(side), onBlur: () => setNear(0) });
   return (
     <div data-app="movies" className="relative min-h-dvh flex flex-col overflow-clip">
@@ -33,7 +32,7 @@ export default function Doors() {
       </main>
       <footer className="relative shrink-0 px-5 sm:px-10 py-4 flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
         <div className="md:hidden w-full"><p className="mb-2 font-medium">Got an invite?</p><JoinByCode /></div>
-        <nav className="flex gap-6 text-sm text-dim"><a href="/privacy" className="py-2 hover:text-ink">Privacy</a><a href="https://github.com/dhrumilrupakar/scooch" className="py-2 hover:text-ink">Source code</a></nav>
+        <Foot />
       </footer>
     </div>
   );

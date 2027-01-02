@@ -49,6 +49,9 @@ UPDATES = [
         hour TEXT NOT NULL, event TEXT NOT NULL, kind TEXT NOT NULL, n DOUBLE PRECISION NOT NULL,
         PRIMARY KEY (hour, event, kind))""",
      "CREATE TABLE wp_site (key TEXT PRIMARY KEY, value TEXT NOT NULL)"],
+    ["ALTER TABLE wp_sessions ADD COLUMN created_at DOUBLE PRECISION",
+     "ALTER TABLE wp_sessions ADD COLUMN last_seen DOUBLE PRECISION",
+     "ALTER TABLE wp_sessions ADD COLUMN device TEXT"],
 ]
 NEW_TABLES = {1: ["wp_users", "wp_sessions"], 2: ["wp_stats", "wp_site"]}
 

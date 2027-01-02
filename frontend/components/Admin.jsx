@@ -2,6 +2,7 @@
 import NumberFlow from "@number-flow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { ago } from "@/lib/utils";
 import { Analytics } from "./Analytics";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsHighlight, TabsHighlightItem, TabsList, TabsTrigger } from "./animate-ui/tabs";
@@ -10,7 +11,6 @@ import { Light } from "./Light";
 import { Notices } from "./Providers";
 
 const post = (path, body) => api(`/admin/${path}`, { method: "POST", body: body ?? {} });
-const ago = (seconds) => seconds < 90 ? "just now" : seconds < 5400 ? `${Math.round(seconds / 60)} min ago` : seconds < 129600 ? `${Math.round(seconds / 3600)} hours ago` : `${Math.round(seconds / 86400)} days ago`;
 export const APPS = { movie: "Scooch", music: "OpenGarage" };
 
 export default function Admin() {
@@ -85,19 +85,21 @@ export const Figure = ({ label, n, big, live }) => (
 
 function People() {
   const [search, setSearch] = useState("");
-  const { data, error, load } = useLoad(`users?search=${encodeURIComponent(search)}`), [blocking, setBlocking] = useState(null);
+  const { data, error, load } = useLoad(`users?search=${encodeURIComponent(search)}`), [blocking, setBlocking] = useState(null), [ending, setEnding] = useState(null);
   const set = async (u, blocked) => { await post(`users/${u.id}/block`, { blocked }); toast.success(blocked ? `${u.name} is blocked` : `${u.name} can sign in again`); load(); };
   return <section className="glass rounded-[20px] p-5 sm:p-7">
     <input className="field !rounded-full max-w-sm" type="search" aria-label="Find someone" placeholder="Find by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
     <ul className="mt-4">{data?.users.map((u) => (
-      <li key={u.id} className="flex items-center gap-4 py-3 border-t border-line">
+      <li key={u.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 border-t border-line">
         <Initial name={u.name} className="size-10" />
-        <div className="flex-1 min-w-0"><p className="truncate font-medium">{u.name}{u.blocked && <span className="ml-2 text-sm text-bad">Blocked</span>}</p><p className="truncate text-sm text-dim">{u.email}</p></div>
-        <p className="hidden sm:block text-sm text-dim">Last signed in {ago(Date.now() / 1000 - u.last_login)}</p>
+        <div className="flex-1 min-w-40"><p className="truncate font-medium">{u.name}{u.blocked && <span className="ml-2 text-sm text-bad">Blocked</span>}</p><p className="truncate text-sm text-dim">{u.email}</p></div>
+        <p className="hidden sm:block text-right text-sm text-dim">{u.devices ? `On ${u.devices} ${u.devices === 1 ? "device" : "devices"}` : "Signed out"}<span className="block">Last signed in {ago(Date.now() / 1000 - u.last_login)}</span></p>
+        {u.devices > 0 && <button className="btn-quiet !h-10 !px-3.5 text-sm" aria-label={`Sign out ${u.name}`} onClick={() => setEnding(u)}>Sign out</button>}
         <button className="btn-quiet !h-10 !px-3.5 text-sm" onClick={() => (u.blocked ? set(u, false).catch((e) => toast.error(e.message)) : setBlocking(u))}>{u.blocked ? "Unblock" : "Block"}</button>
       </li>))}</ul>
     {data && !data.users.length && <p className="py-6 text-dim">{search ? "Nobody matches that." : "No accounts yet. People appear here once they sign in."}</p>}
+    <Confirm open={Boolean(ending)} onOpenChange={(o) => !o && setEnding(null)} title={`Sign out ${ending?.name}?`} action="Sign out" onConfirm={async () => { await post(`users/${ending.id}/signout`); toast.success(`${ending.name} is signed out`); load(); }}>{ending?.email} is signed out on every device and can sign in again straight away. Rooms they’re in now stay open. If this is you, the device you’re using stays signed in.</Confirm>
     <Confirm open={Boolean(blocking)} onOpenChange={(o) => !o && setBlocking(null)} title={`Block ${blocking?.name}?`} action="Block" onConfirm={() => set(blocking, true)}>{blocking?.email} is signed out, removed from every room, and can’t come back until you unblock them.</Confirm>
   </section>;
 }

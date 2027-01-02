@@ -50,6 +50,12 @@ Mona Sans everywhere, regular weight, close together when large (`.display`). Sl
 
 Buttons are pills. Panes 20 to 24px, film 16px, pictures 14px, text fields 12px, people round. On the front page a hairline does the work of a box.
 
+## The front page
+
+Strangers meet `Front.jsx`, people with an account meet `Doors.jsx`. The front page has one thing to remember: three screens that answer one play button (`Together.jsx`). The film on them is painted in code (`lib/ferry.js`), so it belongs to us. Everything around it stays quiet.
+
+`Foot.jsx` says whose site it is, on every page that isn't a room. ™ goes on Scooch only, never ®, and never on OpenGarage: that name also belongs to an unrelated product.
+
 ## The room
 
 Same skeleton for both apps, so learning one teaches the other.

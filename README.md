@@ -57,6 +57,10 @@ Without this the site is open to anyone with the address. Login uses Google and 
 
 Set `ADMIN_EMAILS` to your own address to open `/admin`: open rooms, accounts, switching an app off, a notice for everyone, and analytics. Admins can close rooms and block accounts. They can't see or hear what happens in a room. Everyone else gets the ordinary "not found" page at that address, and the admin side asks for a fresh sign-in every 12 hours.
 
+Once login is on, strangers see a front page that explains the site, and everything else asks them to sign in first.
+
+**Sessions.** Each browser gets its own random key in a cookie that scripts can't read; the database only holds a scrambled copy. A browser is signed out after 30 days without a visit and after 90 days in any case. Ten can be signed in at once. People see theirs at `/account` and can sign out one or all others. Admins can sign somebody out everywhere. Changing this is a matter of the four numbers at the top of `backend/auth.py`.
+
 ### Let people browse their own YouTube (optional, free)
 
 Pasting YouTube links works without this. To add a **Browse your YouTube** button to OpenGarage:
@@ -146,3 +150,7 @@ Set `CHROME` to your Chrome's path if Playwright doesn't find it.
 ## License
 
 MIT. Uses [Mediabunny](https://mediabunny.dev) (MPL-2.0) to read audio tracks; its Dolby decoder is built from FFmpeg. Camera backgrounds use [MediaPipe](https://github.com/google-ai-edge/mediapipe) Selfie Segmentation (Apache-2.0).
+
+## Copyright
+
+© 2027 Dhrumil Rupakar. The code is under the MIT license. Scooch™ is a trademark of Dhrumil Rupakar, and the license does not cover the name.

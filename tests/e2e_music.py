@@ -144,7 +144,8 @@ async def main():
         check("anyone can add songs, and other files are turned away politely", True)
         order = lambda page: page.locator("ol li p.font-medium").all_inner_texts()
         await ben.get_by_role("button", name="Vote for Song three, 0 votes").click()
-        await host.get_by_role("button", name="Vote for Song three, 1 vote").wait_for()
+        for page in (host, ben):  # Ben hears back from the host a moment later
+            await page.get_by_role("button", name="Vote for Song three, 1 vote").wait_for()
         check("votes move a song up for everyone", await order(host) == ["Song three", "Song two"] == await order(ben), await order(host))
         check("guests don't get the player by default", await ben.get_by_role("button", name="Skip").count() == 0 and await ben.get_by_role("button", name="Room look").count() == 0)
 

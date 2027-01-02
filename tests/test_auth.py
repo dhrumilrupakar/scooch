@@ -122,7 +122,7 @@ def another(monkeypatch, **claims):
 
 def test_admin_pages_are_only_for_admins(web, monkeypatch):
     monkeypatch.setenv("ADMIN_EMAILS", "maya@gmail.com, other@gmail.com")
-    paths = [("GET", "overview"), ("GET", "stats"), ("GET", "users"), ("POST", "site"), ("POST", "rooms/x/close"), ("POST", "users/x/block")]
+    paths = [("GET", "overview"), ("GET", "stats"), ("GET", "users"), ("POST", "site"), ("POST", "rooms/x/close"), ("POST", "users/x/block"), ("POST", "users/x/signout")]
     ben = another(monkeypatch, sub="2", email="ben@gmail.com")
     for method, path in paths:
         assert ben.request(method, f"/api/admin/{path}", json={"movie": False, "music": False, "blocked": True}).status_code == 404, path
@@ -172,7 +172,7 @@ def test_admins_prove_who_they_are_again_after_a_while(web, monkeypatch):
     sign_in(web, monkeypatch)
     assert web.get("/api/auth/me").json()["user"]["lately"] and web.get("/api/admin/overview").status_code == 200
     with main.db.tx() as tx:
-        tx.run("UPDATE wp_sessions SET expires_at = expires_at - ?", (auth.ADMIN_HOURS + 1) * 3600)
+        tx.run("UPDATE wp_sessions SET created_at = created_at - ?", (auth.ADMIN_HOURS + 1) * 3600)
     me = web.get("/api/auth/me").json()["user"]
     assert me["admin"] and not me["lately"] and web.get("/api/admin/overview").status_code == 404
     assert web.post("/api/rooms", json={"name": "R", "display_name": "Maya"}).status_code == 201  # only the admin side asks again
@@ -182,3 +182,72 @@ def test_strangers_cannot_tell_admin_addresses_from_made_up_ones():
     stranger = TestClient(main.app)
     real, made_up = stranger.get("/api/admin/overview"), stranger.get("/api/nonsense")
     assert (real.status_code, real.json()) == (made_up.status_code, made_up.json())
+
+
+MAC, PHONE = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0 Safari/537.36", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile Safari/604.1"
+
+
+def on(agent, monkeypatch, **claims):
+    web = TestClient(main.app, follow_redirects=False, base_url="http://localhost:3000", headers={"User-Agent": agent})
+    sign_in(web, monkeypatch, **claims)
+    return web
+
+
+def test_seeing_and_ending_your_own_sessions(web, monkeypatch):
+    mac, phone, ben = on(MAC, monkeypatch), on(PHONE, monkeypatch), on(MAC, monkeypatch, sub="2", email="ben@gmail.com")
+    seen = mac.get("/api/auth/sessions").json()["sessions"]
+    assert {(s["device"], s["this"]) for s in seen} == {("Chrome on Mac", True), ("Safari on iPhone", False)}
+    other = next(s["id"] for s in seen if not s["this"])
+    ben.delete(f"/api/auth/sessions/{other}")  # somebody else's
+    assert phone.get("/api/auth/me").json()["user"]
+    assert mac.delete(f"/api/auth/sessions/{other}", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    mac.delete(f"/api/auth/sessions/{other}")
+    assert phone.get("/api/auth/me").json()["user"] is None and phone.get("/api/auth/sessions").status_code == 401
+    sign_in(phone, monkeypatch)
+    mac.delete("/api/auth/sessions")
+    assert phone.get("/api/auth/me").json()["user"] is None
+    assert mac.get("/api/auth/me").json()["user"] and ben.get("/api/auth/me").json()["user"]
+
+
+def test_signing_in_again_replaces_the_old_key(web, monkeypatch):
+    sign_in(web, monkeypatch); old = web.cookies["scooch_session"]
+    sign_in(web, monkeypatch)
+    assert web.cookies["scooch_session"] != old and len(web.get("/api/auth/sessions").json()["sessions"]) == 1
+    thief = TestClient(main.app, cookies={"scooch_session": old})
+    assert thief.get("/api/auth/me").json()["user"] is None
+
+
+def test_sessions_last_while_used_but_not_forever(web, monkeypatch):
+    sign_in(web, monkeypatch)
+    def age(days, idle):
+        with main.db.tx() as tx:
+            now = time.time()
+            tx.run("UPDATE wp_sessions SET created_at = ?, last_seen = ?, expires_at = ?", now - days * 86400, now - idle * 86400, now + (30 - idle) * 86400)
+        user = web.get("/api/auth/me").json()["user"]
+        with main.db.tx() as tx:
+            return user, tx.one("SELECT expires_at FROM wp_sessions")["expires_at"] - time.time()
+    user, left = age(20, 10)
+    assert user and abs(left - 30 * 86400) < 60       # used again, so the month starts over
+    user, left = age(85, 1)
+    assert user and abs(left - 5 * 86400) < 60        # but never past 90 days from signing in
+    assert age(40, 31)[0] is None                     # left alone for a month
+
+
+def test_ten_devices_at_most(web, monkeypatch):
+    first = on(MAC, monkeypatch)
+    for _ in range(auth.SESSION_LIMIT):
+        last = on(PHONE, monkeypatch)
+    assert len(last.get("/api/auth/sessions").json()["sessions"]) == auth.SESSION_LIMIT
+    assert first.get("/api/auth/me").json()["user"] is None
+
+
+def test_admins_can_sign_someone_out(web, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "maya@gmail.com")
+    sign_in(web, monkeypatch); again = another(monkeypatch); ben = another(monkeypatch, sub="2", email="ben@gmail.com")
+    people = {u["email"]: u for u in web.get("/api/admin/users").json()["users"]}
+    assert people["maya@gmail.com"]["devices"] == 2 and people["ben@gmail.com"]["devices"] == 1
+    for email in people:
+        assert web.post(f"/api/admin/users/{people[email]['id']}/signout").status_code == 200
+    assert not ben.get("/api/auth/me").json()["user"] and not again.get("/api/auth/me").json()["user"]
+    assert web.get("/api/admin/overview").status_code == 200  # the admin stays where they are
+    assert sign_in(ben, monkeypatch, sub="2", email="ben@gmail.com").headers["location"].endswith("/music")  # signed out, not blocked

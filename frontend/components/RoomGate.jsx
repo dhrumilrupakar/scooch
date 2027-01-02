@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useAccount } from "@/lib/account";
+import { recheckAccount, useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { HostSession } from "@/lib/host";
 import { JamGuest } from "@/lib/music/guest";
@@ -78,7 +78,7 @@ function JoinForm({ code, onSeat }) {
       const seat = await api(`/rooms/${code}/join`, { method: "POST", body: { display_name: name.trim(), password: password || null } });
       saveName(name.trim());
       onSeat(seat);
-    } catch (err) { setError(err.message); setBusy(false); }
+    } catch (err) { setError(err.message); setBusy(false); if (err.status === 401) recheckAccount(); }
   }
 
   if (failure?.status === 404)

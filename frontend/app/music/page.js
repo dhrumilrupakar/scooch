@@ -19,6 +19,6 @@ export default function Music() {
     <SiteNotice />
     <JamLanding />
     <Gallery />
-    <GoodToKnow items={NOTES} app="music" />
+    <GoodToKnow items={NOTES} />
   </OpenApp></SignedIn></div>;
 }
