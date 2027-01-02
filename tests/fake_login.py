@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-os.environ.update(GOOGLE_CLIENT_ID="test", GOOGLE_CLIENT_SECRET="test", ADMIN_EMAILS="maya@gmail.com", SITE_URL="http://localhost:3000")
+os.environ.update(GOOGLE_CLIENT_ID="test", GOOGLE_CLIENT_SECRET="test", YOUTUBE_CLIENT_ID="yt-test", ADMIN_EMAILS="maya@gmail.com", SITE_URL="http://localhost:3000")
 sys.path.insert(0, str(Path(__file__).parents[1] / "backend"))
 
 import uvicorn

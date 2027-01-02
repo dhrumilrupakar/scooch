@@ -44,7 +44,7 @@ def sign_in(web, monkeypatch, provider="google", next="/music", tamper=None, **c
 
 def test_site_is_open_until_keys_are_set():
     web = TestClient(main.app)
-    assert web.get("/api/auth/me").json() == {"required": False, "providers": [], "user": None, "site": {"movie": True, "music": True, "notice": ""}}
+    assert web.get("/api/auth/me").json() == {"required": False, "providers": [], "user": None, "youtube": None, "site": {"movie": True, "music": True, "notice": ""}}
     assert web.get("/api/auth/google/start").status_code == 404
 
 

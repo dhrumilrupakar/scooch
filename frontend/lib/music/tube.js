@@ -24,6 +24,8 @@ export const youtubeId = (text) => {
 export class Tube {
   constructor({ onEnded, onProblem, onChange }) { Object.assign(this, { onEnded, onProblem, onChange, volume: 1, moved: 0 }); }
 
+  // personal: set once someone connects their account, so the player may recognise them (and their Premium)
+  // if they're signed in to YouTube in this browser. Everyone else gets the player with fewer cookies.
   async mount(box) {
     this.box = box;
     if (this.video) await this.build();
@@ -46,7 +48,7 @@ export class Tube {
     if (box !== this.box || !box || !this.video || this.player) return;
     const frame = document.createElement("iframe");
     const query = new URLSearchParams({ enablejsapi: 1, autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, origin: location.origin });
-    Object.assign(frame, { src: `https://www.youtube-nocookie.com/embed/${this.video}?${query}`, allow: "autoplay; encrypted-media; picture-in-picture",
+    Object.assign(frame, { src: `https://www.${this.personal ? "youtube" : "youtube-nocookie"}.com/embed/${this.video}?${query}`, allow: "autoplay; encrypted-media; picture-in-picture",
       title: "YouTube player", className: "size-full", referrerPolicy: "strict-origin-when-cross-origin" }); // YouTube refuses sites that hide who they are
     box.replaceChildren(frame);
     const asked = this.video;

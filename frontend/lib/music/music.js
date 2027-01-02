@@ -91,6 +91,9 @@ export class Music {
     this.wake();
     const video = youtubeId(link);
     if (!video) throw new Error(/spotify|apple\.com/.test(link) ? "Spotify and Apple Music links can't play here. Paste the song's YouTube link, or add the file." : "That isn't a YouTube link.");
+    await this.addVideo(video);
+  }
+  async addVideo(video) {
     const { title, artist } = await api(`/rooms/${this.session.seat.code}/youtube/${video}`, { token: this.session.seat.token });
     this.session.act({ do: "add", song: { id: crypto.randomUUID(), kind: "youtube", video, title, artist: artist.replace(/ - Topic$/, "") } });
   }

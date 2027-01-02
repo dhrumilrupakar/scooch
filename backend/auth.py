@@ -129,6 +129,7 @@ def me(scooch_session: Annotated[str | None, Cookie()] = None):
         user = find_user(tx, scooch_session) if providers else None
         site = read_site(tx)
     return {"required": bool(providers), "providers": providers, "site": site,
+            "youtube": os.getenv("YOUTUBE_CLIENT_ID", "").strip() or None,  # public by design; there is no secret to it
             "user": user and {**{k: user[k] for k in ("name", "email", "provider")}, "admin": is_admin(user)}}
 
 

@@ -12,6 +12,8 @@ from playwright.async_api import async_playwright
 BASE = "http://localhost:3000"
 SHOTS = os.getenv("SHOTS")
 failures = []
+GOOGLE = """window.google = { accounts: { oauth2: { hasGrantedAllScopes: () => window.granted !== false, revoke: (t) => { window.revoked = t; },
+  initTokenClient: (o) => ({ requestAccessToken: () => { window.asked = o; setTimeout(() => o.callback({ access_token: 'yt-key', expires_in: 3600 }), 50); } }) } } };"""
 # Behaves like YouTube's player: takes time to load, keeps its own clock, and counts jumps.
 PLAYER = """window.YT = { Player: class { constructor(frame, { events }) { Object.assign(this, { events, at: 0, since: null, seeks: 0 }); window.yt = this; window.ytFrame = { src: frame.src, policy: frame.referrerPolicy };
   setTimeout(() => { events.onReady(); this.loaded(); }, 500); }
@@ -44,6 +46,24 @@ async def main():
                     return await route.fulfill(status=409, content_type="application/json", body=json.dumps({"detail": "This video's owner doesn't allow it on other websites."}))
                 await route.fulfill(content_type="application/json", body=json.dumps({"title": "Porch Light", "artist": "Nora Vale - Topic"}))
             await context.route("**/youtube/*", info)
+            await context.route("https://accounts.google.com/gsi/client", lambda r: r.fulfill(content_type="text/javascript", body=GOOGLE))
+
+            async def library(route):
+                url, cors = route.request.url, {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}
+                if route.request.method == "OPTIONS":
+                    return await route.fulfill(status=204, headers=cors)
+                assert route.request.headers["authorization"] == "Bearer yt-key"
+                song = lambda t, **k: {"title": t, "thumbnails": {}, "channelTitle": "Nora Vale - Topic", **k}
+                if "/playlists?" in url:
+                    data = {"items": [{"id": "PL1", "snippet": {"title": "Late drives"}, "contentDetails": {"itemCount": 3}}]}
+                elif "/playlistItems?" in url:
+                    data = {"items": [{"snippet": song("Rain &amp; Rust", videoOwnerChannelTitle="Nora Vale - Topic", resourceId={"videoId": "dQw4w9WgXcQ"})}, {"snippet": song("Private video", resourceId={"videoId": "xxxxxxxxxxx"})}]}
+                elif "/search?" in url:
+                    return await route.fulfill(status=403, headers=cors, content_type="application/json", body=json.dumps({"error": {"errors": [{"reason": "quotaExceeded"}]}}))
+                else:
+                    data = {"items": []}
+                await route.fulfill(headers=cors, content_type="application/json", body=json.dumps(data))
+            await context.route("https://www.googleapis.com/**", library)
             page = await context.new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("dialog", lambda d: d.accept())
@@ -106,6 +126,31 @@ async def main():
         frame = await maya.evaluate("ytFrame")
         size = await maya.locator("iframe[title='YouTube player']").bounding_box()
         check("the player is visible, large enough and says which site it's on", size["width"] >= 356 and size["height"] >= 200 and frame["policy"] == "strict-origin-when-cross-origin", size)
+        sent = []
+        ben.on("request", lambda r: sent.append(r.post_data or "") if "/api/" in r.url else None)
+        await ben.get_by_role("button", name="Browse your YouTube").click()
+        await asyncio.sleep(.5)
+        await ben.evaluate("window.granted = false")
+        await ben.get_by_role("button", name="Connect YouTube").click()
+        await ben.get_by_text("Leave the YouTube box ticked").wait_for()
+        await ben.evaluate("window.granted = true")
+        await ben.get_by_role("button", name="Connect YouTube").click()
+        await ben.get_by_role("button", name="Late drives").click()
+        await ben.get_by_text("Rain & Rust").wait_for()
+        check("your own playlists can be browsed, without the private ones", await ben.get_by_text("Private video").count() == 0)
+        check("only looking is asked for", await ben.evaluate("asked.scope") == "https://www.googleapis.com/auth/youtube.readonly")
+        await shot(ben, "youtube-library")
+        await ben.get_by_role("button", name="Add Rain & Rust").click()
+        await maya.locator("ol li", has_text="Porch Light").wait_for()
+        check("a song from a playlist joins the shared queue", True)
+        await ben.get_by_label("Search YouTube").fill("rain")
+        await ben.get_by_role("button", name="Search", exact=True).click()
+        await ben.get_by_text("Searches have run out for today").wait_for()
+        check("running out of searches is explained", True)
+        check("the key never reaches our server", not any("yt-key" in x for x in sent), f"{len(sent)} requests")
+        await ben.get_by_role("button", name="Disconnect").click()
+        check("disconnecting hands the key back", await ben.evaluate("revoked") == "yt-key")
+        await ben.get_by_role("button", name="Back to the queue").click()
         tap = maya.get_by_role("button", name="Tap the beat")
         handle = await tap.element_handle()
         for _ in range(8):

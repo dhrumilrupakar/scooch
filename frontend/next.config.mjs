@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const security = [
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "no-referrer" }, // room links never leak to other sites
+  { key: "Referrer-Policy", value: "strict-origin" }, // other sites learn our address (Google and YouTube insist), never which room
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=()" },
 ];

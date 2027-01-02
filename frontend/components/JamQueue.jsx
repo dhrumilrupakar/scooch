@@ -1,13 +1,17 @@
 "use client";
 import { useState } from "react";
 import { formatTime } from "@/lib/media";
+import { useAccount } from "@/lib/account";
 import { Cover } from "./JamPlayer";
+import { YouTubeBrowser } from "./JamYouTube";
 import { ErrorText, Icon } from "./ui";
 
 export function Queue({ session, state, isHost, mayRun, connected, onPick }) {
   const { jam, covers, adding } = state, me = session.seat.id;
+  const { youtube } = useAccount(), [browsing, setBrowsing] = useState(false);
+  if (browsing) return <YouTubeBrowser session={session} clientId={youtube} onClose={() => setBrowsing(false)} />;
   return <>
-    <AddLink session={session} connected={connected} onPick={onPick} />
+    <AddLink session={session} connected={connected} onPick={onPick} onBrowse={youtube && (() => setBrowsing(true))} />
     {adding > 0 && <p role="status" className="px-4 pb-2 text-sm text-dim">Reading {adding} {adding === 1 ? "song" : "songs"}…</p>}
     <ol className="flex-1 min-h-0 overflow-y-auto px-2 pb-4">
       {!jam.queue.length && <li className="px-2 py-6 text-dim text-pretty">Nothing is waiting. Anyone here can add songs, and the one with the most votes plays next.</li>}
@@ -32,7 +36,7 @@ export function Queue({ session, state, isHost, mayRun, connected, onPick }) {
 }
 const QUIET = "size-8 shrink-0 grid place-items-center rounded text-dim hover:text-ink opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100 transition-opacity";
 
-function AddLink({ session, connected, onPick }) {
+function AddLink({ session, connected, onPick, onBrowse }) {
   const [link, setLink] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function submit(e) {
     e.preventDefault();
@@ -44,6 +48,7 @@ function AddLink({ session, connected, onPick }) {
   return (
     <div className="shrink-0 p-3 space-y-2">
       <button className="btn-main w-full" disabled={!connected} onClick={onPick}><Icon name="plus" size={18} />Add songs from this device</button>
+      {onBrowse && <button className="btn-quiet w-full" disabled={!connected} onClick={onBrowse}>Browse your YouTube</button>}
       <form onSubmit={submit} className="flex gap-1.5">
         <input className="field !text-sm" aria-label="YouTube link" placeholder="Or paste a YouTube link" value={link} onChange={(e) => { setLink(e.target.value); setError(""); }} autoComplete="off" inputMode="url" />
         <button className="btn-quiet !px-3.5 text-sm" disabled={busy || !connected || !link.trim()}>{busy ? "…" : "Add"}</button>

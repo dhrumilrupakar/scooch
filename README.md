@@ -57,6 +57,17 @@ Without this the site is open to anyone with the address. Login uses Google and 
 
 Set `ADMIN_EMAILS` to your own address to open `/admin`: open rooms, accounts, switching an app off, a notice for everyone, and analytics. Admins can close rooms and block accounts. They can't see or hear what happens in a room.
 
+### Let people browse their own YouTube (optional, free)
+
+Pasting YouTube links works without this. To add a **Browse your YouTube** button to OpenGarage:
+
+1. In the Google Cloud console create a project of its own, separate from login, and turn on the **YouTube Data API v3**.
+2. Fill in the consent screen with the scope `youtube.readonly`, and publish it.
+3. Create an OAuth client of type *Web application* with your site under **Authorized JavaScript origins**.
+4. In Vercel, set `YOUTUBE_CLIENT_ID` to its client ID and redeploy. There is no secret to set.
+
+Until Google has reviewed the project it shows a warning and allows 100 people in total. The whole site shares 100 searches and 10,000 other lookups a day.
+
 ## Good to know when hosting
 
 - **Use Chrome or Edge on a computer.** Safari can't capture a playing file. Firefox is untested for hosting.
