@@ -85,7 +85,7 @@ Until Google has reviewed the project it shows a warning and allows 100 people i
 
 ## Cameras and microphones
 
-Everyone can turn on a camera or microphone from the top of the room. Both start off, and turning one off releases the device. People connect to each other directly, separately from the film, so the call keeps going if the host drops out. Each person uses about 1 Mbps of upload for it, however many are in the room.
+Everyone can turn on a camera or microphone from the bar at the bottom of the room. Both start off, and turning one off releases the device. People connect to each other directly, separately from the film, so the call keeps going if the host drops out. Each person uses about 1 Mbps of upload for it, however many are in the room.
 
 Headphones are best. Browsers filter the film's sound out of your microphone, but not perfectly when the speakers are loud.
 
