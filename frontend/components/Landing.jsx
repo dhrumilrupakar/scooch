@@ -86,7 +86,7 @@ export default function Landing() {
                 </> : <>
                   <h1 className="text-[clamp(2.25rem,5vw,4.5rem)] leading-[1.02] font-semibold max-w-[13ch]">{dragging ? "Drop it here." : "Your film, everyone’s screen."}</h1>
                   <p className="mt-5 text-lg text-white/75 max-w-[44ch] text-pretty">{hosting
-                    ? "Friends open your link and watch it live, straight from this laptop. Nothing is uploaded."
+                    ? "Friends open your link and watch it live, straight from your computer. Nothing is uploaded."
                     : "To play your own films, open this page in Chrome or Edge on a computer. On this device you can join a friend’s room with their code."}</p>
                   {hosting ? <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
                     <button className="btn-main !h-12 !px-6" onClick={() => picker.current.click()}>Choose a film</button>

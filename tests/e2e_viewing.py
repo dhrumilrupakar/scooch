@@ -79,9 +79,12 @@ async def main():
 
         async def menu(page, name):
             await page.mouse.move(400, 300)
-            await page.evaluate("document.querySelectorAll('details[open]').forEach(d => d.open = false)")
-            await page.locator(f'summary[aria-label="{name}"]').click()
-            return page.locator("details[open]")
+            panel = page.locator("[data-radix-popper-content-wrapper] [role=dialog]")
+            if await panel.count():
+                await page.keyboard.press("Escape")
+                await panel.wait_for(state="detached")
+            await page.get_by_role("button", name=name, exact=True).click()
+            return panel
 
         async def pick(page, name, item):
             await (await menu(page, name)).get_by_role("button", name=item).first.click()
@@ -101,7 +104,7 @@ async def main():
         await host.goto(BASE + "/movies")
         await host.set_input_files("input[type=file]", str(MEDIA / "film.mp4"))
         await host.get_by_label("Your name").fill("Dana")
-        await host.get_by_role("button", name="Create room").click()
+        await host.get_by_role("button", name="Open the room").click()
         await host.wait_for_url("**/r/*")
         url = host.url
         ben = await person()
@@ -166,7 +169,8 @@ async def main():
         await join(phone, "Sam")
         await asyncio.sleep(3)
         opened = await menu(phone, "Subtitles")
-        fits = await opened.locator(".menu").evaluate("m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 56 && document.documentElement.scrollWidth <= innerWidth; }")
+        await asyncio.sleep(.5)
+        fits = await opened.evaluate("m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 56 && document.documentElement.scrollWidth <= innerWidth; }")
         if SHOTS:
             await phone.screenshot(path=f"{SHOTS}/viewing-phone.png")
         check("menus fit on a phone", fits)

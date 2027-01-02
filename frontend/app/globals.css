@@ -10,6 +10,7 @@
 }
 
 @theme inline {
+  --breakpoint-lg: 56rem; /* half of a full HD screen still gets the side panel */
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-raised: var(--raised);

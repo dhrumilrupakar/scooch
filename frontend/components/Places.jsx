@@ -44,7 +44,7 @@ export function GarageDoor({ open, look = DEFAULT_LOOK, className = "" }) {
 // Everything that isn't a room or a start page: signing in, joining, endings. Words on one side, the place on the other.
 export function Scene({ title, children, app = "movies" }) {
   return (
-    <div data-app={app} className="min-h-dvh grid lg:grid-cols-[minmax(26rem,1fr)_1.25fr]">
+    <div data-app={app} className="min-h-dvh grid max-lg:content-start lg:grid-cols-[minmax(26rem,1fr)_1.25fr]">
       <main className="relative z-10 order-2 lg:order-1 flex flex-col px-6 sm:px-10 py-8">
         <div className="hidden lg:block"><Logo app={app} /></div>
         <div className="lg:my-auto w-full max-w-sm mx-auto lg:mx-0 space-y-5 py-2 lg:py-12">

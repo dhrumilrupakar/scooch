@@ -11,7 +11,7 @@ import { Chat, People } from "./Sidebar";
 export function useWide() {
   const [wide, setWide] = useState(null); // null until the browser tells us
   useEffect(() => {
-    const query = matchMedia("(min-width: 64rem)"), sync = () => setWide(query.matches);
+    const query = matchMedia("(min-width: 56rem)"), sync = () => setWide(query.matches);
     sync(); query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
   }, []);

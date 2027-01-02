@@ -106,6 +106,9 @@ export function Toggle({ label, note, checked, onChange }) {
 // Asks before something that can't be taken back.
 export function Confirm({ open, onOpenChange, title, children, action, cancel = "Cancel", onConfirm }) {
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const words = useRef({}); // keep the words while the box fades away
+  if (open) words.current = { title, children };
+  ({ title, children } = words.current);
   async function go(e) {
     e.preventDefault(); setBusy(true); setError("");
     try { await onConfirm(); onOpenChange(false); } catch (err) { setError(err.message); }

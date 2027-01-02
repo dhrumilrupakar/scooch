@@ -47,7 +47,10 @@ export const SoundMenu = ({ session, sound }) => (
 export function SubtitleMenu({ session, captions, isHost, size, onSize }) {
   const picker = useRef(null), { tracks, choice, loading } = captions;
   const options = [[null, "Off"], ...tracks.map((t) => [t.id, t.label, !t.text ? "picture-based, can't be shown" : t.id === choice && loading ? "loading…" : "", !t.text])];
-  return (
+  return <>
+    {/* Outside the menu, so it is still here when the file comes back from the system's own window. */}
+    {isHost && <input ref={picker} type="file" accept=".srt,.vtt,.ass,.ssa" className="hidden" aria-label="Choose a subtitle file"
+      onChange={(e) => { if (e.target.files[0]) session.addSubtitles(e.target.files[0]); e.target.value = ""; }} />}
     <Menu label="Subtitles" trigger={<span className={choice != null ? "text-accent" : ""}><Icon name="subtitles" /></span>}>
       {(close) => <>
         {!tracks.length && <p className="px-3 py-2 text-sm text-dim">{isHost ? "This file has no subtitles inside." : "This film has no subtitles."}</p>}
@@ -57,14 +60,10 @@ export function SubtitleMenu({ session, captions, isHost, size, onSize }) {
             <button key={value} aria-pressed={size === value} onClick={() => onSize(value)}
               className={`flex-1 h-9 rounded-[8px] text-sm font-medium transition-colors duration-150 ${size === value ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}
         </div>}
-        {isHost && <>
-          <button className="w-full rounded-[10px] px-3 h-10 text-left text-sm text-dim hover:bg-white/10 hover:text-ink transition-colors duration-150" onClick={() => picker.current.click()}>Add a subtitle file</button>
-          <input ref={picker} type="file" accept=".srt,.vtt,.ass,.ssa" className="hidden" aria-label="Choose a subtitle file"
-            onChange={(e) => { if (e.target.files[0]) session.addSubtitles(e.target.files[0]); e.target.value = ""; close(); }} />
-        </>}
+        {isHost && <button className="w-full rounded-[10px] px-3 h-10 text-left text-sm text-dim hover:bg-white/10 hover:text-ink transition-colors duration-150" onClick={() => { picker.current.click(); close(); }}>Add a subtitle file</button>}
       </>}
     </Menu>
-  );
+  </>;
 }
 
 export function SubtitleLine({ session, captions, size, raised }) {

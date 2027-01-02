@@ -9,7 +9,8 @@ export function LookPanel({ session, state }) {
   const { look } = state.jam, picker = useRef(null);
   const set = (change) => session.act({ do: "look", look: change });
   const scene = (id) => (id === "picture" && !look.picture ? picker.current.click() : set({ scene: id }));
-  return (
+  return <>
+    <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a background picture" onChange={(e) => { const [file] = e.target.files; if (file) session.music.addPicture(file).catch((err) => session.set({ notice: err.message })); e.target.value = ""; }} />
     <Menu label="Room look" side="top" align="center" trigger={<Icon name="lights" />} triggerClass="dock-btn data-[state=open]:bg-white/25" className="w-[min(94vw,26rem)] p-4 bg-raised/95">
       <Tabs defaultValue="place">
         <TabsHighlight className="absolute inset-0 rounded-[8px] bg-white/16"><TabsList className="flex rounded-[10px] bg-white/8 p-1">
@@ -23,8 +24,7 @@ export function LookPanel({ session, state }) {
             {id === "picture" ? state.picture && <img src={state.picture.url} alt="" className="absolute inset-0 size-full object-cover" /> : <img src={`/scenes/${id}.webp`} alt="" className="absolute inset-0 size-full object-cover" />}
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pt-4 pb-1 text-xs font-medium">{label}</span></button>))}
       </div>
-        {look.picture && <button className="mt-2 text-sm text-dim hover:text-ink" onClick={() => picker.current.click()}>Choose another picture</button>}
-        <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose a background picture" onChange={(e) => { const [file] = e.target.files; if (file) session.music.addPicture(file).catch((err) => session.set({ notice: err.message })); e.target.value = ""; }} /></TabsContent>
+        {look.picture && <button className="mt-2 text-sm text-dim hover:text-ink" onClick={() => picker.current.click()}>Choose another picture</button>}</TabsContent>
         <TabsContent value="lights" transition={QUICK} className="pt-4"><div className="grid grid-cols-3 gap-2">
         {Object.entries(LIGHTS).map(([id, [label, c]]) => (
           <button key={id} aria-pressed={look.lights === id} aria-label={label} title={label} onClick={() => set({ lights: id })}
@@ -35,7 +35,7 @@ export function LookPanel({ session, state }) {
         <TabsContent value="filter" transition={QUICK} className="pt-4"><Chips options={FILTERS} on={(id) => look.filter === id} pick={(id) => set({ filter: id })} /></TabsContent>
       </Tabs>
     </Menu>
-  );
+  </>;
 }
 const QUICK = { duration: 0.15 };
 const Chips = ({ options, on, pick }) => <div className="flex flex-wrap gap-2">{options.map(([id, label]) => (

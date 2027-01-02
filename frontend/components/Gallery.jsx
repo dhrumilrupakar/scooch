@@ -1,4 +1,4 @@
-import { EFFECTS, SCENES } from "@/lib/music/rules";
+import { SCENES } from "@/lib/music/rules";
 
 // Real stills of the rooms, so people know what they're opening.
 export function Gallery() {
@@ -14,7 +14,7 @@ export function Gallery() {
             <img src={`/scenes/large/${id}.webp`} alt="" loading="lazy" width="960" height="540" className="size-full aspect-video object-cover" />
             <span className={`sign absolute left-0 bottom-0 w-full bg-gradient-to-t from-black/75 to-transparent px-4 pb-2.5 pt-10 ${i === 0 ? "text-4xl" : "text-2xl"}`}>{label}</span></li>))}
       </ul>
-      <p className="mt-4 text-dim">Add {EFFECTS.map(([, l]) => l.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " or $1")}.</p>
+      <p className="mt-4 text-dim">Add lasers, a mirror ball or smoke, and confetti when the beat drops.</p>
     </section>
   );
 }

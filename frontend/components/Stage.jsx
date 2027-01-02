@@ -121,7 +121,7 @@ function Frame({ full, grow, video, session, state, media, canControl, onPick, d
       <video ref={video} playsInline autoPlay={!isHost} className="absolute inset-0 m-auto size-full" style={pictureStyle(shape)} />
       {media && !media.hasVideo && (
         <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-[#07080c]/70">
-          <p className="wide text-3xl sm:text-5xl font-semibold break-words min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
+          <p className="wide text-3xl sm:text-5xl font-semibold break-words leading-tight pb-2 min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
         </div>
       )}
       {media && <SubtitleLine session={session} captions={state.captions} size={textSize} raised={!hide} />}

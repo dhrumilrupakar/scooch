@@ -67,7 +67,7 @@ async def main():
             await page.get_by_text("connection").filter(has_text="●").wait_for(timeout=25000)
 
         async def turn(page, what, on=True):
-            await page.locator("header").get_by_role("button", name=f"Turn {'on' if on else 'off'} {what}").click()
+            await page.locator("footer").get_by_role("button", name=f"Turn {'on' if on else 'off'} {what}").click()
 
         async def shot(page, name):
             if SHOTS:
@@ -77,7 +77,7 @@ async def main():
         await host.goto(BASE + "/movies")
         await host.set_input_files("input[type=file]", FILM)
         await host.get_by_label("Your name").fill("Dana")
-        await host.get_by_role("button", name="Create room").click()
+        await host.get_by_role("button", name="Open the room").click()
         await host.wait_for_url("**/r/*")
         url = host.url
         ben, sam = await person(), await person(**p.devices["Pixel 7"])
@@ -112,10 +112,10 @@ async def main():
         await ben.keyboard.press("Escape")
         await ben.evaluate("document.fullscreenElement && document.exitFullscreen()")
         await asyncio.sleep(0.5)
-        await ben.get_by_role("button", name="Hide chat").click()
+        await ben.get_by_role("button", name="Close chat").click()
         await asyncio.sleep(0.5)
         check("cameras float when the chat is hidden", await until(ben, everyone) == everyone)
-        await ben.get_by_role("button", name="Show chat").click()
+        await ben.get_by_role("button", name="Chat", exact=True).click()
 
         await turn(ben, "camera", on=False)
         check("turning a camera off removes the picture but keeps the voice",
@@ -152,7 +152,7 @@ async def main():
         shy = await person(strict)
         await shy.goto(url)
         await late.get_by_role("button", name="Leave").click()
-        await late.locator("dialog").get_by_role("button", name="Leave").click()
+        await late.get_by_role("alertdialog").get_by_role("button", name="Leave").click()
         await asyncio.sleep(1)
         await shy.get_by_label("Your name").fill("Shy")
         await shy.get_by_role("button", name="Join room").click()
@@ -162,8 +162,9 @@ async def main():
         check("a blocked camera is explained", await until(shy, everyone) == everyone)
         await shot(shy, "faces-blocked")
 
-        await host.get_by_text("here", exact=False).first.click()
+        await host.get_by_role("button", name="here, show people").click()
         await host.get_by_role("button", name="Remove Ben").click()
+        await host.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
         check("removing someone removes their camera", await until(sam, ["Dana", "Sam"]) == ["Dana", "Sam"])
         check("no script errors", not errors, errors[:5])
         await browser.close(); await strict.close()

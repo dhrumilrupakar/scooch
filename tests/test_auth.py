@@ -107,7 +107,7 @@ def test_databases_from_before_are_updated_once(tmp_path, monkeypatch):
     for statement in db.SCHEMA:
         old.execute(statement)
     old.execute("INSERT INTO wp_rooms VALUES ('abcd2345','Old',NULL,8,0,'h',1,9e12)"); old.commit(); old.close()
-    monkeypatch.setenv("SQLITE_PATH", str(path))
+    monkeypatch.setenv("SQLITE_PATH", str(path)); monkeypatch.delenv("DATABASE_URL", raising=False)
     for _ in range(2):  # a second start must not repeat the changes
         with db.Database().tx() as tx:
             assert tx.one("SELECT kind FROM wp_rooms")["kind"] == "movie"

@@ -83,7 +83,7 @@ function Stage({ session }) {
     return () => { lights.stop(); if (music.lights === lights) music.lights = null; };
   }, [session, music]);
   return <div className="absolute inset-0"><canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
-    <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" /><div className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-black/85 to-transparent" /></div>;
+    <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" /><div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/90 via-black/55 via-45% to-transparent" /></div>;
 }
 
 // People with a camera on stand in the middle of the room; everyone else is a name along the top.

@@ -3,6 +3,7 @@
 Needs the same setup as tests/e2e.py, plus numpy.
 """
 import asyncio
+import io
 import json
 import os
 import subprocess
@@ -12,6 +13,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000"
@@ -103,6 +105,11 @@ async def main():
             await page.goto(url)
             await page.get_by_label("Your name").fill(name)
             await page.get_by_role("button", name="Join room").click()
+            opener = page.locator("footer").get_by_role("button", name="Up next")
+            await opener.wait_for()
+            await asyncio.sleep(.5)
+            if await opener.get_attribute("aria-pressed") == "false":  # closed at first on phones
+                await opener.click()
             await page.get_by_role("button", name="Add songs from this device").and_(page.locator(":enabled")).wait_for(timeout=25000)
 
         title = lambda page, text: page.locator("section h2", has_text=text).wait_for(timeout=30000)
@@ -157,21 +164,27 @@ async def main():
         await shot(phone, "jam-phone")
 
         await host.get_by_role("button", name="Room look").click()
-        for name in ("Night drive", "Arcade", "Lasers", "Mirror ball"):
+        for name in ("Night drive", "Lights", "Arcade", "Effects", "Lasers", "Mirror ball"):
+            if name in ("Lights", "Effects"):
+                await host.get_by_role("tab", name=name).click()
+                continue
             await host.get_by_role("button", name=name).click()
         await asyncio.sleep(2.5)
         await shot(host, "jam-look")
-        look = lambda page: page.evaluate("() => JSON.stringify([...document.querySelectorAll('#room > canvas')].length)")
+        look = lambda page: page.evaluate("() => JSON.stringify([...document.querySelectorAll('#room canvas[aria-hidden]')].length)")
         check("the room is drawn", await look(ben) == "1")
+        walls = [np.asarray(Image.open(io.BytesIO(await ben.screenshot())).convert("RGB"), float)[100:300, 100:500]]
+        await host.get_by_role("tab", name="Place").click()
         await host.get_by_label("Choose a background picture").set_input_files(files("wall.png"))
         await asyncio.sleep(4)
         await shot(ben, "jam-picture")
-        pixel = await ben.evaluate("""async () => { const c = document.querySelector('#room > canvas'); const b = await createImageBitmap(c).catch(() => null); return Boolean(b); }""")
-        check("a picture reaches everyone's wall", pixel)
+        walls.append(np.asarray(Image.open(io.BytesIO(await ben.screenshot())).convert("RGB"), float)[100:300, 100:500])
+        change = float(np.abs(walls[1] - walls[0]).mean())
+        check("a picture reaches everyone's wall", change > 15, f"picture changed by {change:.0f} of 255")
         await host.get_by_role("button", name="The garage").click()
-        await host.get_by_role("button", name="Close room look").click()
+        await host.keyboard.press("Escape")
 
-        await ben.locator("header").get_by_role("button", name="Turn on camera").click()
+        await ben.locator("footer").get_by_role("button", name="Turn on camera").click()
         for _ in range(20):
             seen = await host.evaluate(MOVING)
             if seen == ["Ben"]:
@@ -191,7 +204,7 @@ async def main():
         await shot(host, "jam-host")
         lag = await ben.evaluate("async () => { let worst = 0, t = performance.now(); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 25)); worst = Math.max(worst, performance.now() - t - 25); t = performance.now(); } return Math.round(worst); }")
         check("the page stays responsive meanwhile", lag < 900, f"longest wait {lag} ms, without a graphics card")
-        await ben.locator("header").get_by_role("button", name="Turn off camera").click()
+        await ben.locator("footer").get_by_role("button", name="Turn off camera").click()
 
         await host.get_by_role("button", name="Skip").click()
         await title(ben, "Song three")
@@ -217,16 +230,16 @@ async def main():
         await ben.get_by_text("The garage is quiet").wait_for(timeout=5000)
         check("the last song ends and the room goes quiet", True)
 
-        await ben.get_by_role("tab", name="Chat").click()
+        await ben.get_by_role("button", name="Chat", exact=True).click()
         await ben.get_by_label("Message").fill("what a set")
         await ben.keyboard.press("Enter")
-        await host.get_by_role("tab", name="Chat").click()
-        await host.get_by_text("what a set").wait_for(timeout=5000)
+        await host.get_by_role("button", name="Chat", exact=True).click()
+        await host.get_by_role("log").get_by_text("what a set").wait_for(timeout=5000)
         check("chat works", True)
         kept = await host.evaluate("() => new Promise(r => { const q = indexedDB.open('opengarage', 1); q.onsuccess = () => { const c = q.result.transaction('songs').objectStore('songs').count(); c.onsuccess = () => r(c.result); }; })")
         check("played songs aren't left behind on the device", kept <= 1, f"{kept} kept (the wall picture)")
         await host.get_by_role("button", name="Close room").click()
-        await host.locator("dialog").get_by_role("button", name="Close room").click()
+        await host.get_by_role("alertdialog").get_by_role("button", name="Close room").click()
         await ben.get_by_text("The host closed the garage").wait_for(timeout=10000)
         check("closing the room tells everyone", True)
         check("no script errors", not errors, errors[:5])
