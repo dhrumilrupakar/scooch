@@ -39,7 +39,7 @@ export default function Front() {
         <section className={`${WIDE} min-h-[calc(100dvh-5rem)] flex flex-col justify-center pt-6 pb-20`}>
           <h1 className="display text-[clamp(3rem,8.4vw,7.75rem)] max-w-[10ch]">Press play together.</h1>
           <p className="mt-6 text-lg sm:text-xl text-ink/85 max-w-[42ch] text-pretty">Watch films and play music with friends who are somewhere else. It all comes from your own device, so nothing is uploaded.</p>
-          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-4"><Enter /><span className="text-sm text-ink/75 max-w-[48ch]">Free. We only see your name and email address.</span></div>
+          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-4"><Enter /><span className="text-sm text-ink/75 max-w-[48ch]">Free, and nothing to install.</span></div>
           <div className="mt-4 max-w-md"><ErrorText>{problem}</ErrorText></div>
           <div className="mt-12 max-w-sm"><p className="mb-2.5 text-sm text-ink/80">Got an invite?</p><JoinByCode /></div>
         </section>
