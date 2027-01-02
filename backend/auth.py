@@ -27,6 +27,7 @@ log = logging.getLogger("scooch")
 router = APIRouter(prefix="/api/auth")
 
 SESSION_DAYS = 30
+ADMIN_HOURS = 12  # admins prove who they are again after this long, so an old cookie is worth little
 ATTEMPT_MINUTES = 10
 
 # Anyone can open a Google account on top of an address from somewhere else, a throwaway one
@@ -89,7 +90,7 @@ def unb64(text: str) -> bytes:
 def find_user(tx: Tx, token: str | None) -> dict | None:
     if not token:
         return None
-    return tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
+    return tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked, s.expires_at FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
                      WHERE s.token_hash = ? AND s.expires_at > ?""", sha(token), time.time())
 
 
@@ -112,6 +113,10 @@ def is_admin(user: dict | None) -> bool:
     return bool(user) and not user["blocked"] and user["email"] in allowed
 
 
+def signed_in_lately(user: dict) -> bool:
+    return user["expires_at"] - SESSION_DAYS * 86400 > time.time() - ADMIN_HOURS * 3600
+
+
 SignedIn = Annotated[dict | None, Depends(signed_in)]
 
 
@@ -130,7 +135,8 @@ def me(scooch_session: Annotated[str | None, Cookie()] = None):
         site = read_site(tx)
     return {"required": bool(providers), "providers": providers, "site": site,
             "youtube": os.getenv("YOUTUBE_CLIENT_ID", "").strip() or None,  # public by design; there is no secret to it
-            "user": user and {**{k: user[k] for k in ("name", "email", "provider")}, "admin": is_admin(user)}}
+            "user": user and {**{k: user[k] for k in ("name", "email", "provider")}, "admin": is_admin(user),
+                              **({"lately": signed_in_lately(user)} if is_admin(user) else {})}}
 
 
 def read_site(tx: Tx) -> dict:

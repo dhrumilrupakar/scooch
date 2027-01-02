@@ -3,23 +3,27 @@ them; what happens inside travels between the guests and never reaches this serv
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Cookie, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from auth import SignedIn, is_admin, read_site, same_site
+from auth import enabled, find_user, is_admin, read_site, same_site, signed_in_lately
 from db import db
 
 ACTIVE = 60  # seconds since someone last checked in
 
 
-def admin_only(user: SignedIn) -> dict:
-    if not is_admin(user):
-        raise HTTPException(404, "Not Found")  # no need to tell anyone this exists
+def admin_only(scooch_session: Annotated[str | None, Cookie()] = None) -> dict:
+    user = None
+    if enabled():
+        with db.tx() as tx:
+            user = find_user(tx, scooch_session)
+    if not is_admin(user) or not signed_in_lately(user):
+        raise HTTPException(404, "Not Found")  # the same answer as for an address that doesn't exist
     return user
 
 
 Admin = Annotated[dict, Depends(admin_only)]
-router = APIRouter(prefix="/api/admin", dependencies=[Depends(same_site), Depends(admin_only)])
+router = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_only), Depends(same_site)])
 
 
 class Site(BaseModel):

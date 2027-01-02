@@ -26,7 +26,10 @@ from auth import SignedIn, read_site
 from db import NotConfigured, Tx, database_url, db
 
 log = logging.getLogger("scooch")
-app = FastAPI(title="Scooch API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+# The list of every address is handy while developing and nobody's business on the live site.
+SHOW_DOCS = not os.getenv("VERCEL")
+app = FastAPI(title="Scooch API", docs_url="/api/docs" if SHOW_DOCS else None, redoc_url=None,
+              openapi_url="/api/openapi.json" if SHOW_DOCS else None)
 app.include_router(auth.router)
 app.include_router(admin.router)
 

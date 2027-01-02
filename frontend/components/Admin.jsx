@@ -1,14 +1,12 @@
 "use client";
 import NumberFlow from "@number-flow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { Analytics } from "./Analytics";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsHighlight, TabsHighlightItem, TabsList, TabsTrigger } from "./animate-ui/tabs";
 import { Confirm, ErrorText, Initial, Logo, Spinner, Toggle } from "./base";
 import { Light } from "./Light";
-import { Scene } from "./Places";
 import { Notices } from "./Providers";
 
 const post = (path, body) => api(`/admin/${path}`, { method: "POST", body: body ?? {} });
@@ -16,10 +14,8 @@ const ago = (seconds) => seconds < 90 ? "just now" : seconds < 5400 ? `${Math.ro
 export const APPS = { movie: "Scooch", music: "OpenGarage" };
 
 export default function Admin() {
-  const account = useAccount();
   const [tab, setTab] = useState("now");
-  if (!account.required) return <Scene title="Turn on login first"><p className="text-dim">The admin page needs to know who you are. Set up Google or Yahoo sign-in and add your address to ADMIN_EMAILS.</p></Scene>;
-  if (!account.user?.admin) return <Scene title="There’s nothing here"><p className="text-dim">This page doesn’t exist, or isn’t meant for the account you’re using.</p><a className="btn-main" href="/">Back to start</a></Scene>;
+  useEffect(() => { document.title = "Admin"; }, []);
   return (
     <div data-app="movies" className="relative min-h-dvh overflow-clip">
       <Light split glow={0.55} className="!fixed [mask-image:linear-gradient(#000,transparent_85%)]" />

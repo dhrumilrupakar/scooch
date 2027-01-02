@@ -162,6 +162,8 @@ async def main():
         other = await ben.context.new_page()
         await other.goto(f"{BASE}/admin")
         await other.get_by_text("There’s nothing here").wait_for()
+        answer = await other.request.get(f"{BASE}/admin", max_redirects=0)
+        check("and the server itself says it doesn't exist", answer.status == 404 and (await other.request.get(f"{BASE}/no-such-page")).status == 404)
         check("people who aren't admins don't get an admin page", True)
         admin = await maya.context.new_page()
         admin.on("dialog", lambda d: d.accept())

@@ -126,7 +126,7 @@ def test_admin_pages_are_only_for_admins(web, monkeypatch):
     ben = another(monkeypatch, sub="2", email="ben@gmail.com")
     for method, path in paths:
         assert ben.request(method, f"/api/admin/{path}", json={"movie": False, "music": False, "blocked": True}).status_code == 404, path
-        assert TestClient(main.app).request(method, f"/api/admin/{path}").status_code == 401, path
+        assert TestClient(main.app).request(method, f"/api/admin/{path}").status_code == 404, path
     assert not ben.get("/api/auth/me").json()["user"]["admin"]
     monkeypatch.setattr(auth, "enabled", lambda: [])  # with login off nobody is anybody
     assert TestClient(main.app).get("/api/admin/overview").status_code == 404
@@ -165,3 +165,20 @@ def test_what_an_admin_can_do(web, monkeypatch):
     for r in web.get("/api/admin/stats").json()["rows"]:
         totals[r["event"], r["kind"]] = totals.get((r["event"], r["kind"]), 0) + r["n"]
     assert totals["signup", ""] == 2 and totals["room", "movie"] == 2 and totals["room", "music"] == 1 and totals["join", "movie"] == 1
+
+
+def test_admins_prove_who_they_are_again_after_a_while(web, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "maya@gmail.com")
+    sign_in(web, monkeypatch)
+    assert web.get("/api/auth/me").json()["user"]["lately"] and web.get("/api/admin/overview").status_code == 200
+    with main.db.tx() as tx:
+        tx.run("UPDATE wp_sessions SET expires_at = expires_at - ?", (auth.ADMIN_HOURS + 1) * 3600)
+    me = web.get("/api/auth/me").json()["user"]
+    assert me["admin"] and not me["lately"] and web.get("/api/admin/overview").status_code == 404
+    assert web.post("/api/rooms", json={"name": "R", "display_name": "Maya"}).status_code == 201  # only the admin side asks again
+
+
+def test_strangers_cannot_tell_admin_addresses_from_made_up_ones():
+    stranger = TestClient(main.app)
+    real, made_up = stranger.get("/api/admin/overview"), stranger.get("/api/nonsense")
+    assert (real.status_code, real.json()) == (made_up.status_code, made_up.json())
