@@ -25,7 +25,7 @@ export default function Room({ session, onEnded }) {
   const Stage = isHost ? HostStage : ViewerStage;
   return (
     <RoomShell app="movies" session={session} state={state} full={full} wide={wide} panel={panel} setPanel={setPanel} panels={[]}
-      backdrop={<div className={`absolute inset-0 ${full ? "hidden" : ""}`}><Glow video={video} strength={0.5} /></div>}
+      backdrop={<div className={`absolute inset-0 ${full ? "hidden" : ""}`}><Glow video={video} strength={0.32} /></div>}
       status={<Status {...line} />}
       warning={talking ? "You’re not connected to the room yet, so nobody can see or hear you." : !state.serverOk ? "The server can’t be reached. The film carries on, and we keep retrying." : warning}
       stage={<Stage video={video} session={session} state={state} full={full} grow={!panel} />}

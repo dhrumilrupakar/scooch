@@ -22,9 +22,9 @@ export default function Admin() {
   if (!account.user?.admin) return <Scene title="There’s nothing here"><p className="text-dim">This page doesn’t exist, or isn’t meant for the account you’re using.</p><a className="btn-main" href="/">Back to start</a></Scene>;
   return (
     <div data-app="movies" className="relative min-h-dvh overflow-clip">
-      <Light split glow={0.42} className="!fixed [mask-image:linear-gradient(#000,transparent_85%)]" />
+      <Light split glow={0.55} className="!fixed [mask-image:linear-gradient(#000,transparent_85%)]" />
       <Tabs value={tab} onValueChange={setTab} className="relative mx-auto max-w-[78rem] px-4 sm:px-8 pb-24">
-        <header className="sticky top-3 z-20 mt-3 glass-deep rounded-[28px] sm:rounded-full pl-6 pr-2 py-2 max-sm:px-3 max-sm:pt-4 max-sm:pb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <header className="sticky top-3 z-20 mt-3 glass-deep rounded-[20px] sm:rounded-full pl-6 pr-2 py-2 max-sm:px-3 max-sm:pt-4 max-sm:pb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
           <Logo /><span className="text-dim -ml-3">Admin</span>
           <TabsHighlight className="absolute inset-0 rounded-full bg-white/18"><TabsList className="flex max-sm:w-full sm:ml-auto rounded-full bg-black/30 p-1">
             {[["now", "Right now"], ["numbers", "Analytics"], ["people", "People"], ["site", "Site"]].map(([id, label]) => (
@@ -63,8 +63,8 @@ function Now() {
       {["movie", "music"].map((kind) => <Figure key={kind} label={`${APPS[kind]} rooms`} n={live.filter((r) => r.kind === kind).length} />)}
       <Figure label="Accounts" n={data.users} />
     </dl>
-    <section className="glass mt-3 rounded-[28px] p-5 sm:p-7">
-    <h1 className="text-3xl font-light">Open rooms</h1>
+    <section className="glass mt-3 rounded-[20px] p-5 sm:p-7">
+    <h1 className="text-2xl font-normal">Open rooms</h1>
     <p className="mt-1 text-dim">You can see that rooms exist, not what happens inside them.</p>
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
     <ul className="mt-4">{data.rooms.map((r) => (
@@ -82,16 +82,16 @@ function Now() {
 
 // One number on its own pane. The largest one glows while somebody is in a room.
 export const Figure = ({ label, n, big, live }) => (
-  <div className={`glass relative flex flex-col-reverse justify-between gap-6 overflow-hidden rounded-[28px] p-5 sm:p-6 ${big ? "max-lg:col-span-2" : ""}`}>
-    <dd style={{ fontVariantNumeric: "normal" }} className={`display ${big ? "text-[#f3d5ff] [text-shadow:0_0_50px_#f0cdff80] text-7xl sm:text-8xl" : "text-5xl sm:text-6xl"}`}><NumberFlow value={n} /></dd>
-    <dt className="flex items-center gap-2.5 text-sm text-dim">{label}{live && <span className="flex items-center gap-1.5 text-ink"><span className="size-2 rounded-full bg-good shadow-[0_0_10px_#3ecf75]" />Live</span>}</dt>
+  <div className={`glass relative flex flex-col-reverse justify-between gap-6 overflow-hidden rounded-[20px] p-5 sm:p-6 ${big ? "max-lg:col-span-2" : ""}`}>
+    <dd style={{ fontVariantNumeric: "normal" }} className={`display ${big ? "text-6xl sm:text-7xl" : "text-4xl sm:text-5xl"}`}><NumberFlow value={n} /></dd>
+    <dt className="flex items-center gap-2.5 text-sm text-dim">{label}{live && <span className="flex items-center gap-1.5 text-ink"><span className="size-2 rounded-full bg-good" />Live</span>}</dt>
   </div>);
 
 function People() {
   const [search, setSearch] = useState("");
   const { data, error, load } = useLoad(`users?search=${encodeURIComponent(search)}`), [blocking, setBlocking] = useState(null);
   const set = async (u, blocked) => { await post(`users/${u.id}/block`, { blocked }); toast.success(blocked ? `${u.name} is blocked` : `${u.name} can sign in again`); load(); };
-  return <section className="glass rounded-[28px] p-5 sm:p-7">
+  return <section className="glass rounded-[20px] p-5 sm:p-7">
     <input className="field !rounded-full max-w-sm" type="search" aria-label="Find someone" placeholder="Find by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
     <ul className="mt-4">{data?.users.map((u) => (
@@ -114,7 +114,7 @@ function Site() {
   const change = (patch) => { setForm({ ...form, ...patch }); };
   const save = async (e) => { e.preventDefault(); setBusy(true); try { setForm(await post("site", form)); toast.success("Saved", { description: "Visitors see it from their next page." }); } catch (err) { toast.error(err.message); } setBusy(false); };
   return (
-    <form onSubmit={save} className="glass max-w-xl rounded-[28px] p-5 sm:p-8 space-y-6">
+    <form onSubmit={save} className="glass max-w-xl rounded-[20px] p-5 sm:p-8 space-y-6">
       <Toggle label="Scooch" note="People can open new movie rooms" checked={form.movie} onChange={(movie) => change({ movie })} />
       <Toggle label="OpenGarage" note="People can open new music rooms" checked={form.music} onChange={(music) => change({ music })} />
       <p className="text-sm text-dim">Switching an app off leaves rooms that are already open alone.</p>

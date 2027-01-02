@@ -21,7 +21,7 @@ export function LookPanel({ session, state }) {
 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
         {SCENES.map(([id, label]) => (
           <button key={id} aria-pressed={look.scene === id} onClick={() => scene(id)} className={`relative aspect-video overflow-hidden rounded-[14px] bg-black/40 text-left transition-shadow ${look.scene === id ? "shadow-[0_0_0_2px_#fff]" : "hover:shadow-[0_0_0_2px_#ffffff66]"}`}>
-            {id === "picture" ? state.picture && <img src={state.picture.url} alt="" className="absolute inset-0 size-full object-cover" /> : <img src={`/scenes/${id}.webp`} alt="" className="absolute inset-0 size-full object-cover" />}
+            {id === "picture" ? state.picture && <img src={state.picture.url} alt="" className="absolute inset-0 size-full object-cover" /> : <img src={`/scenes/${id}.webp`} alt="" className="absolute inset-0 size-full object-cover brightness-90 saturate-[0.7]" />}
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2.5 pt-5 pb-1.5 text-xs font-medium">{label}</span></button>))}
       </div>
         {look.picture && <button className="mt-2 text-sm text-dim hover:text-ink" onClick={() => picker.current.click()}>Choose another picture</button>}</TabsContent>
@@ -39,4 +39,4 @@ export function LookPanel({ session, state }) {
 }
 const QUICK = { duration: 0.15 };
 const Chips = ({ options, on, pick }) => <div className="flex flex-wrap gap-2">{options.map(([id, label]) => (
-  <button key={id} aria-pressed={on(id)} onClick={() => pick(id)} className={`rounded-full px-4 h-11 text-sm font-medium transition-colors ${on(id) ? "text-[#07100f] [background:var(--aurora)]" : "bg-white/10 hover:bg-white/18"}`}>{label}</button>))}</div>;
+  <button key={id} aria-pressed={on(id)} onClick={() => pick(id)} className={`rounded-full px-4 h-11 text-sm font-medium transition-colors ${on(id) ? "bg-ink text-bg" : "bg-white/10 hover:bg-white/18"}`}>{label}</button>))}</div>;

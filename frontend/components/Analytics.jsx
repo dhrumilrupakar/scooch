@@ -58,7 +58,7 @@ function Bars({ title, note, data, names }) {
   const most = Math.max(...sums), step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2500, 5000].find((s) => most / s <= 4) ?? Math.ceil(most / 4), top = Math.max(step, Math.ceil(most / step) * step);
   const every = Math.ceil(count / 7), ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
   return (
-    <figure className={`glass min-w-0 rounded-[28px] p-5 sm:p-6 ${note ? "lg:col-span-2" : ""}`}>
+    <figure className={`glass min-w-0 rounded-[20px] p-5 sm:p-6 ${note ? "lg:col-span-2" : ""}`}>
       <figcaption className="flex items-baseline gap-4"><h2 className="text-lg font-medium flex-1">{title}{note && <span className="block text-sm font-normal text-dim" style={{ fontStretch: "100%", letterSpacing: 0 }}>{note}</span>}</h2>
         <button className="h-10 px-2 text-sm text-dim hover:text-ink" onClick={() => setTable(!table)}>{table ? "Show chart" : "Show table"}</button></figcaption>
       {table ? <div className="mt-3 max-h-72 overflow-y-auto"><table className="w-full text-sm tabular-nums text-left"><thead className="text-dim"><tr><th className="font-medium py-1">When</th>{SERIES.map(([id, n]) => <th key={id} className="font-medium">{n}</th>)}</tr></thead>

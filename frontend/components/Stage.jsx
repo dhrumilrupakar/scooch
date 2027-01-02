@@ -27,9 +27,9 @@ export function HostStage({ video, session, state, full, grow }) {
         onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
       {(!file || dragging) && (
         <div className={`absolute inset-0 z-20 flex flex-col justify-end items-start p-6 sm:p-10 overflow-hidden`}>
-          <Light glow={dragging ? 1.3 : 0.85} /><div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
-          <div className="relative">{dragging ? <p className="display text-5xl sm:text-7xl">Let it go here</p> : <>
-            <h2 className="display !leading-[1.04] text-4xl sm:text-6xl text-balance max-w-[16ch] break-words">{resume ? `Choose “${resume.name}” to carry on from ${formatTime(resume.time)}` : "Choose something to watch"}</h2>
+          <Light glow={dragging ? 1.3 : 0.85} /><div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/15 to-transparent" />
+          <div className="relative">{dragging ? <p className="display text-4xl sm:text-6xl">Let it go here</p> : <>
+            <h2 className="display !leading-[1.04] text-3xl sm:text-5xl text-balance max-w-[18ch] break-words">{resume ? `Choose “${resume.name}” to carry on from ${formatTime(resume.time)}` : "Choose something to watch"}</h2>
             <p className="mt-4 text-white/80">MP4, MKV, MP3 and more. The file stays on this computer.</p>
             <button className="btn-main mt-6" onClick={() => picker.current.click()}>Choose a file</button>
           </>}</div>
@@ -70,8 +70,8 @@ export function ViewerStage({ video, session, state, full, grow }) {
   return (
     <Frame video={video} full={full} grow={grow} session={session} state={state} media={media?.title ? media : null}
       canControl={status === "connected" && Boolean(media?.viewersControl)}>
-      {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-xl font-light text-balance p-6 bg-black/70 backdrop-blur-2xl">{cover}</div>}
-      {!cover && media?.paused && <span className="absolute left-6 top-5 text-xl font-light pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
+      {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-lg text-balance p-6 bg-black/70 backdrop-blur-2xl">{cover}</div>}
+      {!cover && media?.paused && <span className="absolute left-6 top-5 text-lg pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
       {needsTap && !cover && <button className="btn-main absolute z-20 left-1/2 top-6 -translate-x-1/2" onClick={() => { video.current.muted = false; video.current.play(); setNeedsTap(false); }}><Icon name="volume" />Turn on sound</button>}
     </Frame>
   );
@@ -119,11 +119,11 @@ function Frame({ full, grow, video, session, state, media, canControl, onPick, d
   return <>
     {above}
     <div {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
-      className={`relative min-h-0 overflow-hidden lg:ml-4 lg:mr-3 lg:rounded-[22px] bg-black/45 lg:shadow-[0_0_0_1px_#ffffff1a,0_30px_80px_-30px_#000] [container-type:size] ${full ? "flex-1 lg:!mx-0 lg:!rounded-none lg:!shadow-none" : grow ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
+      className={`relative min-h-0 overflow-hidden lg:ml-4 lg:mr-3 lg:rounded-[16px] bg-black/45 lg:shadow-[0_0_0_1px_#ffffff1a,0_30px_80px_-30px_#000] [container-type:size] ${full ? "flex-1 lg:!mx-0 lg:!rounded-none lg:!shadow-none" : grow ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
       <video ref={video} playsInline autoPlay={!isHost} className="absolute inset-0 m-auto size-full" style={pictureStyle(shape)} />
       {media && !media.hasVideo && (
         <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-black/40">
-          <p className="display !leading-[1.06] text-4xl sm:text-7xl break-words pb-2 min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
+          <p className="display !leading-[1.06] text-3xl sm:text-6xl break-words pb-2 min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
         </div>
       )}
       {media && <SubtitleLine session={session} captions={state.captions} size={textSize} raised={!hide} />}
@@ -133,7 +133,7 @@ function Frame({ full, grow, video, session, state, media, canControl, onPick, d
           <div className="text-4xl">{r.emoji}</div><div className="text-xs bg-black/60 rounded-full px-2 py-0.5">{r.name}</div></div>)}
       </div>
       {media && (
-        <div className={`absolute inset-x-0 bottom-0 z-30 max-sm:bg-gradient-to-t max-sm:from-black/85 max-sm:via-black/45 max-sm:to-transparent px-3 pb-1.5 max-sm:pt-16 sm:inset-x-4 sm:bottom-4 sm:rounded-[26px] sm:px-5 sm:pt-2.5 sm:pb-2 player transition-opacity duration-500 ${hide ? "opacity-0 focus-within:opacity-100 has-data-[state=open]:opacity-100" : ""}`}>
+        <div className={`absolute inset-x-0 bottom-0 z-30 max-sm:bg-gradient-to-t max-sm:from-black/85 max-sm:via-black/45 max-sm:to-transparent px-3 pb-1.5 max-sm:pt-16 sm:inset-x-4 sm:bottom-4 sm:rounded-[20px] sm:px-5 sm:pt-2.5 sm:pb-2 player transition-opacity duration-500 ${hide ? "opacity-0 focus-within:opacity-100 has-data-[state=open]:opacity-100" : ""}`}>
           <Seek media={media} clock={clock} disabled={!canControl} onSeek={(t) => session.control("seek", t)} />
           <div className="flex items-center gap-0.5 -mx-2">
             {canControl && <button className="icon-btn !size-11 !text-white" onClick={toggle} aria-label={media.ended ? "Play again" : media.paused ? "Play" : "Pause"}>

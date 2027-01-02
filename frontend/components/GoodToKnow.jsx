@@ -5,7 +5,7 @@ import { Icon } from "./base";
 export function GoodToKnow({ items }) {
   return (
     <section className="mx-auto max-w-[86rem] px-5 sm:px-10 py-16 sm:py-28 grid lg:grid-cols-[1fr_1.7fr] gap-x-12 gap-y-6">
-      <h2 className={"display text-5xl sm:text-6xl"}>Good to know</h2>
+      <h2 className={"display text-3xl sm:text-4xl"}>Good to know</h2>
       <Accordion type="single" collapsible>
         {items.map(([title, text]) => (
           <AccordionItem key={title} value={title} className="border-b border-line">

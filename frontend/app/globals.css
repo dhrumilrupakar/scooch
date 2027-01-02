@@ -1,14 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Two lights, one set of names. Both run into the same lavender. See DESIGN.md. */
+/* Two moods, one set of names. See DESIGN.md. */
 :root, [data-app="movies"] {
-  --bg: #030a0a; --panel: #081716; --raised: #0d2321; --line: #dffffc1c; --ink: #f3fffe; --dim: #a5bab8; --accent-color: #7ff0e4;
-  --aurora: linear-gradient(100deg, #86f3e9, #f1fffd 46%, #f0cdff); --flow: linear-gradient(90deg, #2bbfb3, #86f3e9 55%, #f0cdff);
+  --bg: #050809; --panel: #0b1012; --raised: #141a1c; --line: #ffffff14; --ink: #ece9e2; --dim: #98a1a2; --accent-color: #8fb5b8; --flow: linear-gradient(90deg, #7fa9ad, #c3d6d5);
 }
 [data-app="music"] {
-  --bg: #0b0406; --panel: #1b0d0c; --raised: #291411; --line: #ffe9dc1f; --ink: #fff7f1; --dim: #c8b0a8; --accent-color: #ffad69;
-  --aurora: linear-gradient(100deg, #ffb77c, #fff5ea 46%, #f0cdff); --flow: linear-gradient(90deg, #ff7f45, #ffb97a 55%, #f0cdff);
+  --bg: #090605; --panel: #120d0a; --raised: #1d1511; --line: #ffffff14; --ink: #efe7dc; --dim: #a89a8e; --accent-color: #c9a07c; --flow: linear-gradient(90deg, #b98a63, #e2c9ac);
 }
 
 @theme inline {
@@ -39,42 +37,43 @@
   --color-ring: var(--accent-color);
 }
 
-html { background: #030a0a; color-scheme: dark; }
+html { background: #050809; color-scheme: dark; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; background: var(--bg); color: var(--ink); }
 [data-app] { background-color: var(--bg); color: var(--ink); }
 h1, h2, .wide { font-stretch: 112%; letter-spacing: -0.02em; }
-/* Large words are thin and close together: spoken, not shouted. OpenGarage speaks in a narrower voice. */
-.display { font-weight: 300; font-stretch: 112%; letter-spacing: -0.045em; line-height: 0.98; }
-.sign, [data-app="music"] .display { font-weight: 350; font-stretch: 84%; letter-spacing: -0.035em; line-height: 1; }
+/* Large words are quiet: regular weight, close together. OpenGarage speaks in a narrower voice. */
+.display { font-weight: 400; font-stretch: 106%; letter-spacing: -0.045em; line-height: 1; }
+.sign, [data-app="music"] .display { font-weight: 450; font-stretch: 86%; letter-spacing: -0.03em; line-height: 1; }
 .sign { line-height: 1.1; }
 :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
 button:not(:disabled), summary { cursor: pointer; }
 ::selection { background: color-mix(in srgb, var(--accent-color) 45%, transparent); }
 
 @layer components {
-  /* Glass. Light catches the top edge, and whatever is behind shows through blurred and richer. */
-  .glass, .glass-deep { backdrop-filter: blur(22px) saturate(1.7) brightness(0.72); background: linear-gradient(165deg, #ffffff21, #ffffff0a 42%, #ffffff12);
-    box-shadow: inset 0 1px 0 #ffffff47, inset 0 0 0 1px #ffffff17, inset 0 -12px 24px -18px #ffffff30, 0 24px 60px -18px #000000b3; }
-  .glass-deep { backdrop-filter: blur(22px) saturate(1.7) brightness(0.5); background: linear-gradient(165deg, #ffffff17, #ffffff05 45%), color-mix(in srgb, var(--bg) 66%, transparent); }
-  @media (min-width: 40rem) { .player { backdrop-filter: blur(22px) saturate(1.6) brightness(0.5); background: linear-gradient(165deg, #ffffff1f, #ffffff08 45%), #0206068c; box-shadow: inset 0 1px 0 #ffffff47, inset 0 0 0 1px #ffffff17, 0 16px 50px -16px #000; } }
+  /* Glass, dark and thin. One hairline, no gloss. .glass-deep dims what shows through, for anything with text in it. */
+  .glass, .glass-deep, .player { backdrop-filter: blur(28px) saturate(1.25) brightness(0.6); box-shadow: inset 0 0 0 1px #ffffff12, 0 20px 50px -24px #000000cc; }
+  .glass { background: #ffffff09; }
+  .glass-deep { backdrop-filter: blur(28px) saturate(1.2) brightness(0.45); background: color-mix(in srgb, var(--bg) 68%, transparent); }
+  .player { backdrop-filter: none; box-shadow: none; }
+  @media (min-width: 40rem) { .player { backdrop-filter: blur(28px) saturate(1.2) brightness(0.45); background: color-mix(in srgb, var(--bg) 55%, transparent); box-shadow: inset 0 0 0 1px #ffffff14; } }
   /* Keeps words readable wherever the light happens to be: dark behind the words, along the top, and at the foot. */
-  .shade { background: radial-gradient(82% 82% at var(--at), color-mix(in srgb, var(--bg) 82%, transparent) 30%, transparent 84%), linear-gradient(#000000ad, transparent 8rem), linear-gradient(0deg, #000000b8, transparent 7rem); }
-  @media (max-width: 40rem) { .shade { background: linear-gradient(color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 62%, transparent) 26rem, color-mix(in srgb, var(--bg) 20%, transparent) 36rem, #000000a6); } }
+  .shade { background: radial-gradient(82% 82% at var(--at), color-mix(in srgb, var(--bg) 60%, transparent) 12%, transparent 72%), linear-gradient(#00000080, transparent 8rem), linear-gradient(0deg, #00000080, transparent 7rem); }
+  @media (max-width: 40rem) { .shade { background: linear-gradient(color-mix(in srgb, var(--bg) 35%, transparent), color-mix(in srgb, var(--bg) 35%, transparent) 26rem, color-mix(in srgb, var(--bg) 10%, transparent) 36rem, #00000080); } }
   /* A pane the flowing light is drawn through: lib/liquid.js bends the light at its edges. */
-  .pane { box-shadow: inset 0 1px 0 #ffffff40, inset 0 0 0 1px #ffffff17, 0 30px 80px -24px #000000b3; }
+  .pane { box-shadow: inset 0 0 0 1px #ffffff14; }
 
-  .field { @apply w-full rounded-[14px] bg-black/25 px-4 h-11 text-base text-ink placeholder:text-dim transition duration-300; box-shadow: inset 0 0 0 1px #ffffff24, inset 0 2px 6px #00000059; }
-  .field:hover { box-shadow: inset 0 0 0 1px #ffffff3d, inset 0 2px 6px #00000059; }
-  .btn, .btn-main, .btn-quiet { @apply relative inline-flex items-center justify-center gap-2 rounded-full px-5 h-11 font-semibold whitespace-nowrap active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100; transition: transform 0.4s var(--ease-out), box-shadow 0.6s var(--ease-out), background 0.4s var(--ease-out), background-position 1s var(--ease-out), opacity 0.3s; }
-  .btn-main { color: #07100f; background: var(--aurora); background-size: 180% 100%; box-shadow: inset 0 1px 0 #ffffffb3, 0 0 0 0 transparent; }
-  .btn-main:not(:disabled):hover { background-position: 70% 0; box-shadow: inset 0 1px 0 #ffffffb3, 0 6px 34px -4px color-mix(in srgb, var(--accent-color) 65%, transparent); }
-  .btn-quiet { background: #ffffff14; box-shadow: inset 0 1px 0 #ffffff33, inset 0 0 0 1px #ffffff1a; }
-  .btn-quiet:not(:disabled):hover { background: #ffffff26; }
-  .icon-btn { @apply inline-grid place-items-center size-10 rounded-full text-white/85 hover:text-white hover:bg-white/14 transition duration-300 active:scale-90 shrink-0 disabled:opacity-40; }
+  .field { @apply w-full rounded-[12px] bg-white/5 px-4 h-11 text-base text-ink placeholder:text-dim transition duration-300; box-shadow: inset 0 0 0 1px #ffffff17; }
+  .field:hover { box-shadow: inset 0 0 0 1px #ffffff2e; }
+  .btn, .btn-main, .btn-quiet { @apply relative inline-flex items-center justify-center gap-2 rounded-full px-5 h-11 font-medium whitespace-nowrap active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100; transition: transform 0.4s var(--ease-out), background 0.3s, opacity 0.3s; }
+  .btn-main { @apply bg-ink text-bg; }
+  .btn-main:not(:disabled):hover { background: #fff; }
+  .btn-quiet { background: #ffffff12; }
+  .btn-quiet:not(:disabled):hover { background: #ffffff21; }
+  .icon-btn { @apply inline-grid place-items-center size-10 rounded-full text-ink/80 hover:text-ink hover:bg-white/10 transition duration-300 active:scale-95 shrink-0 disabled:opacity-40; }
   .dock { @apply flex items-center gap-1 rounded-full p-1.5 max-[400px]:p-1; }
-  .dock-btn { @apply relative inline-grid place-items-center size-11 max-[430px]:size-10 rounded-full text-white transition duration-300 hover:bg-white/16 active:scale-90 shrink-0 disabled:opacity-40; }
-  .dock-btn[aria-pressed="true"] { color: #07100f; background: var(--aurora); box-shadow: inset 0 1px 0 #ffffffb3; }
-  .toast { background: linear-gradient(165deg, #ffffff17, #ffffff05 45%), color-mix(in srgb, var(--panel) 93%, transparent); }
+  .dock-btn { @apply relative inline-grid place-items-center size-11 max-[430px]:size-10 rounded-full text-ink/85 transition duration-300 hover:bg-white/10 active:scale-95 shrink-0 disabled:opacity-40; }
+  .dock-btn[aria-pressed="true"] { @apply bg-ink text-bg; }
+  .toast { background: color-mix(in srgb, var(--panel) 94%, transparent); }
 }
 @media (prefers-reduced-transparency: reduce) { .glass, .glass-deep { backdrop-filter: none; background: var(--raised); } }
 
@@ -104,6 +103,6 @@ button:not(:disabled), summary { cursor: pointer; }
 }
 
 /* a drop of the light, for waiting */
-.drop { width: 3.5rem; height: 3.5rem; background: conic-gradient(from 90deg, #0b6a64, #86f3e9, #f0cdff, #ffb269, #0b6a64); filter: blur(7px); animation: drop 5s linear infinite; }
+.drop { width: 3.5rem; height: 3.5rem; background: conic-gradient(from 90deg, #10181a, #47656a, #10181a, #5d4636, #10181a); filter: blur(7px); animation: drop 5s linear infinite; }
 @keyframes drop { 0%, 100% { border-radius: 58% 42% 38% 62% / 52% 44% 56% 48%; } 33% { border-radius: 40% 60% 62% 38% / 60% 38% 62% 40%; transform: rotate(120deg) scale(1.12); } 66% { border-radius: 62% 38% 46% 54% / 40% 60% 40% 60%; transform: rotate(240deg) scale(0.94); } 100% { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .drop { animation-duration: 30s; } }

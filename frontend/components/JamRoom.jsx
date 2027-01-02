@@ -65,7 +65,7 @@ export default function JamRoom({ session, onEnded }) {
           <Reactions list={state.reactions} />
           {song && sound.asleep && <button className="btn-main absolute z-30 left-1/2 top-1/3 -translate-1/2 !h-14 !px-7 text-lg" onClick={() => music.wake()}><Icon name="volume" />Tap to listen</button>}
           <NowPlaying session={session} state={state} mayRun={mayRun} onAdd={() => picker.current.click()} />
-          {dragging && <div className="absolute inset-4 z-40 grid place-items-center rounded-[32px] glass-deep pointer-events-none"><p className="display text-5xl sm:text-7xl">Let it go here</p></div>}
+          {dragging && <div className="absolute inset-4 z-40 grid place-items-center rounded-[32px] glass-deep pointer-events-none"><p className="display text-4xl sm:text-6xl">Let it go here</p></div>}
         </div>}>
       <input ref={picker} type="file" multiple accept={ACCEPT_SONGS} className="hidden" aria-label="Choose songs" onChange={(e) => { music.addFiles([...e.target.files]); e.target.value = ""; }} />
     </RoomShell>

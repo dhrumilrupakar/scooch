@@ -40,12 +40,12 @@ vec3 scene(vec2 p) {
   vec3 n = normalize(vec3(-f.xy * (.46 + .14 * uLow), 1.)), lamp = normalize(vec3(-.55, .75, .6)), other = normalize(vec3(.8, -.45, .5));
   float lit = max(dot(n, lamp), 0.), back = max(dot(n, other), 0.), sheen = pow(1. - n.z, 1.4), deep = smoothstep(0., .85, f.z), v = band(fract(f.z * .8 + .1));
   float shine = pow(max(dot(n, normalize(lamp + vec3(0., 0., 1.))), 0.), 34.);
-  vec3 c = tone(clamp(.12 + lit * .5 + deep * .22, 0., 1.)) * (.05 + 1.1 * mix(.4, 1., deep) * lit * lit) * (.75 + .5 * uLevel + .3 * v);
-  c += uC[3] * pow(back, 3.) * (.07 + .35 * deep) * (.6 + .6 * uMid);
-  c += tone(clamp(.6 + .4 * n.x - .25 * n.y, .35, 1.)) * sheen * (.1 + .55 * deep) * (.7 + .6 * v);
-  c += mix(uC[1], uC[3], .55) * shine * (.1 + .45 * deep + .75 * uBeat);
+  vec3 c = tone(clamp(.12 + lit * .5 + deep * .22, 0., 1.)) * (.05 + 1.1 * mix(.4, 1., deep) * lit * lit) * (.5 + .42 * uLevel + .2 * v);
+  c += uC[3] * pow(back, 3.) * (.02 + .09 * deep) * (.6 + .6 * uMid);
+  c += tone(clamp(.6 + .4 * n.x - .25 * n.y, .35, 1.)) * sheen * (.05 + .28 * deep) * (.6 + .5 * v);
+  c += mix(uC[1], uC[3], .55) * shine * (.04 + .16 * deep + .26 * uBeat);
   c *= .5 + .65 * smoothstep(.08, .78, f.z + .25 * sin(p.x * 1.1 + uRide * .2) * sin(p.y * 1.3 - uRide * .15) + .12 * uLow);
-  return c * (1. + .5 * uDrop);
+  return c * (1. + .3 * uDrop);
 }`,
   // The inside of a garage at night. The door rides up with the music and lets the light in.
   garage: `
@@ -244,9 +244,9 @@ vec3 drops(vec2 p) { // small lights hanging in the water, each listening to its
   for (int l = 0; l < 3; l++) {
     float k = float(l), s = 2.1 + k * 1.3; vec2 q = p * s + vec2(k * 7.1 + uRide * (.05 + .03 * k), -uRide * (.09 + .05 * k)), i = floor(q);
     for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-      vec2 cell = i + vec2(a, b); float r = hash(cell + k * 13.); if (r < .55) continue;
-      vec2 o = cell + .5 + .32 * vec2(sin(uTime * .5 + r * 40.), cos(uTime * .4 + r * 70.)) - q; float v = band(hash(cell + 4.)), d = length(o), size = (.02 + .035 * hash(cell + 2.)) * (1. + .8 * v);
-      c += mix(r > .78 ? uC[1] : uC[3], uC[3], .35) * (smoothstep(size, size * .3, d) * (.3 + 1.1 * v) + .0045 * (.3 + 1.6 * v + .5 * uBeat) / (d * d + .012) * smoothstep(.62, .1, d)) * (1. - .2 * k);
+      vec2 cell = i + vec2(a, b); float r = hash(cell + k * 13.); if (r < .74) continue;
+      vec2 o = cell + .5 + .32 * vec2(sin(uTime * .5 + r * 40.), cos(uTime * .4 + r * 70.)) - q; float v = band(hash(cell + 4.)), d = length(o), size = (.014 + .02 * hash(cell + 2.)) * (1. + .8 * v);
+      c += mix(r > .78 ? uC[1] : uC[3], uC[3], .35) * (smoothstep(size, size * .3, d) * (.2 + .7 * v) + .0018 * (.3 + 1.6 * v + .5 * uBeat) / (d * d + .012) * smoothstep(.62, .1, d)) * (1. - .2 * k);
     }
   }
   return c;

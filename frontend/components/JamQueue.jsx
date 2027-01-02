@@ -31,7 +31,7 @@ export function Queue({ session, state, mayRun, connected, onPick }) {
             </div>
             {removable && <button className={QUIET} aria-label={`Remove ${song.title}`} title="Remove" onClick={() => session.act({ do: "remove", id: song.id })}><Icon name="close" size={16} /></button>}
             <button aria-pressed={voted} aria-label={`Vote for ${song.title}, ${song.votes.length} ${song.votes.length === 1 ? "vote" : "votes"}`} disabled={!connected} onClick={() => session.act({ do: "vote", id: song.id })}
-              className={`shrink-0 grid place-items-center min-w-11 h-12 rounded-[16px] transition duration-200 active:scale-90 ${voted ? "text-[#07100f] [background:var(--aurora)]" : "bg-white/8 hover:bg-white/16"}`}>
+              className={`shrink-0 grid place-items-center min-w-11 h-12 rounded-[16px] transition duration-200 active:scale-90 ${voted ? "bg-ink text-bg" : "bg-white/8 hover:bg-white/16"}`}>
               <Icon name="up" size={16} /><span className="text-xs font-semibold tabular-nums -mt-1"><NumberFlow value={song.votes.length} /></span></button>
           </motion.li>);
       })}</AnimatePresence>

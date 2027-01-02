@@ -97,7 +97,7 @@ export function Toggle({ label, note, checked, onChange }) {
   return (
     <div className="flex items-center gap-4">
       <label htmlFor={id} className="text-sm flex-1 cursor-pointer">{label}{note && <span className="block text-dim">{note}</span>}</label>
-      <SwitchBase id={id} checked={checked} onCheckedChange={onChange} className="flex h-6 w-10 shrink-0 items-center justify-start rounded-full bg-white/22 p-[3px] transition-colors duration-200 data-[state=checked]:justify-end data-[state=checked]:[background:var(--flow)]">
+      <SwitchBase id={id} checked={checked} onCheckedChange={onChange} className="flex h-6 w-10 shrink-0 items-center justify-start rounded-full bg-white/22 p-[3px] transition-colors duration-200 data-[state=checked]:justify-end data-[state=checked]:bg-accent">
         <SwitchThumb className="block h-[18px] w-[18px] rounded-full bg-white" pressedAnimation={{ width: 22 }} /></SwitchBase>
     </div>
   );
@@ -117,7 +117,7 @@ export function Confirm({ open, onOpenChange, title, children, action, cancel = 
   return (
     <AlertDialog open={open} onOpenChange={(v) => { setError(""); onOpenChange(v); }}>
       <AlertDialogContent className="z-[80] max-w-sm glass-deep gap-5 rounded-[28px] border-0">
-        <AlertDialogHeader className="text-left place-items-start"><AlertDialogTitle className="text-2xl font-light text-balance">{title}</AlertDialogTitle>
+        <AlertDialogHeader className="text-left place-items-start"><AlertDialogTitle className="text-xl font-medium text-balance">{title}</AlertDialogTitle>
           <AlertDialogDescription className={children ? "text-pretty" : "sr-only"}>{children || title}</AlertDialogDescription></AlertDialogHeader>
         <ErrorText>{error}</ErrorText>
         <AlertDialogFooter className="flex-row justify-end">

@@ -9,24 +9,23 @@ uniform vec2 uSize, uPoint; uniform float uTime, uWarm, uNear, uSplit, uGlow, uF
 uniform vec4 uLens[${LENSES}]; uniform float uRound[${LENSES}];
 ${FLUID}
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-vec3 ramp(float x, float warm) {
-  vec3 deep = mix(vec3(.004, .13, .135), vec3(.2, .025, .05), warm), mid = mix(vec3(.0, .5, .48), vec3(.95, .22, .06), warm);
-  vec3 high = mix(vec3(.55, .97, .92), vec3(1., .66, .33), warm), tip = vec3(.95, .78, 1.);
-  return x < .38 ? mix(deep, mid, x / .38) : x < .72 ? mix(mid, high, (x - .38) / .34) : mix(high, tip, (x - .72) / .28);
+vec3 ramp(float x, float warm) { // four steps, none of them bright
+  vec3 deep = mix(vec3(.006, .022, .03), vec3(.03, .014, .01), warm), mid = mix(vec3(.016, .098, .12), vec3(.125, .05, .03), warm);
+  vec3 high = mix(vec3(.085, .25, .275), vec3(.3, .15, .085), warm), tip = mix(vec3(.37, .47, .47), vec3(.5, .39, .3), warm);
+  return x < .4 ? mix(deep, mid, x / .4) : x < .78 ? mix(mid, high, (x - .4) / .38) : mix(high, tip, (x - .78) / .22);
 }
 vec3 light(vec2 p) {
-  vec2 away = p - uPoint; p += away * .16 * exp(-dot(away, away) * 2.2); // the liquid leans away from your hand
-  vec3 f = fluid(p * vec2(.86, 1.05) * mix(1.2, 1., smoothstep(.5, 1.3, uSize.x / uSize.y)) + vec2(1.3, .2), uTime, .62);
-  float warm = mix(uWarm, smoothstep(-.28, .28, p.x + (f.z - .5) * .5), uSplit);
-  float lean = mix(1., 1. + uNear * (warm * 2. - 1.) * .55, uSplit);
-  vec3 n = normalize(vec3(-f.xy * .5, 1.)), lamp = normalize(vec3(-.55, .75, .6)), other = normalize(vec3(.8, -.45, .5));
-  float lit = max(dot(n, lamp), 0.), back = max(dot(n, other), 0.), sheen = pow(1. - n.z, 1.4), deep = smoothstep(.0, .85, f.z);
-  float shine = pow(max(dot(n, normalize(lamp + vec3(0., 0., 1.))), 0.), 36.);
-  vec3 c = ramp(clamp(.1 + lit * .42 + deep * .2, 0., 1.), warm) * (.05 + 1.15 * mix(.25, 1., deep) * lit * lit);
-  c += ramp(.97, warm) * pow(back, 3.) * (.1 + .5 * deep);                                  // lavender from behind
-  c += ramp(clamp(.55 + .45 * n.x - .25 * n.y, .35, 1.), warm) * sheen * (.1 + .6 * deep);
-  c += ramp(.86, warm) * shine * (.08 + .5 * deep);
-  c *= .42 + .75 * smoothstep(.1, .8, f.z + .25 * sin(p.x * 1.1 + uTime * .7 + 1.) * sin(p.y * 1.3 - uTime * .5)); // pools of dark between the folds
+  vec2 away = p - uPoint; p += away * .08 * exp(-dot(away, away) * 1.6); // the liquid gives way under your hand
+  vec3 f = fluid(p * vec2(.62, .78) * mix(1.25, 1., smoothstep(.5, 1.3, uSize.x / uSize.y)) + vec2(1.3, .2), uTime, .62);
+  float warm = mix(uWarm, smoothstep(-.55, .55, p.x + (f.z - .5) * .4), uSplit);
+  float lean = mix(1., 1. + uNear * (warm * 2. - 1.) * .45, uSplit);
+  vec3 n = normalize(vec3(-f.xy * .55, 1.)), lamp = normalize(vec3(-.5, .8, .5));
+  float lit = max(dot(n, lamp), 0.), deep = smoothstep(.05, .95, f.z), edge = pow(max(dot(n, normalize(lamp + vec3(0., 0., .9))), 0.), 26.);
+  vec3 c = ramp(clamp(.08 + .62 * deep * lit + .3 * deep, 0., .9), warm) * (.3 + .9 * lit);
+  c += ramp(.84, warm) * edge * deep * .22;                       // one soft line of shine along a fold
+  c *= .35 + .65 * smoothstep(.0, .75, f.z);
+  vec2 pool = p - vec2(.55 * sin(uTime * .21 + 1.) + .35, .35 * cos(uTime * .17)) * vec2(uSize.x / uSize.y, 1.); // a wide, faint gradient that is always there
+  c += ramp(.52, warm) * .55 * exp(-dot(pool, pool) * .55);
   return c * uGlow * lean;
 }
 float pane(vec2 p, vec2 half_, float r) { vec2 d = abs(p) - half_ + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
@@ -38,12 +37,12 @@ void main() {
     if (d > 0.) { rim += .0; continue; }
     float bezel = min(uRound[i] * 1.5, 60. * uSize.y / 800.), e = clamp(1. + d / bezel, 0., 1.);
     vec2 way = normalize(vec2(pane(o + vec2(1., 0.), uLens[i].zw, uRound[i]) - d, pane(o + vec2(0., 1.), uLens[i].zw, uRound[i]) - d) + 1e-5);
-    p = p + o / uSize.y * -.18 - way * (1. - sqrt(1. - e * e)) * .55;  // a flat slab, rounded off at the edge
-    inside = smoothstep(0., -1.5, d); rim += inside * pow(e, 5.) * (.35 + .65 * abs(dot(way, normalize(vec2(-.5, 1.)))));
+    p = p + o / uSize.y * -.1 - way * (1. - sqrt(1. - e * e)) * .4;  // a flat slab, rounded off at the edge
+    inside = smoothstep(0., -1.5, d); rim += inside * pow(e, 7.) * (.2 + .8 * abs(dot(way, normalize(vec2(-.5, 1.)))));
   }
   vec3 c = light(p);
-  c = mix(c, c * .58 + .012, inside) + c * rim * .9 + rim * .035;
-  c = c / (1. + max(max(c.r, max(c.g, c.b)) - .9, 0.)) + (hash(at) - .5) / 200.;
+  c = mix(c, c * .72 + .004, inside) + c * rim * .7 + rim * .018;
+  c = c / (1. + max(max(c.r, max(c.g, c.b)) - .9, 0.)) + (hash(at + fract(uTime)) - .5) / 110.;
   paint = vec4(max(c, 0.) * uFade, 1.);
 }`;
 
@@ -73,7 +72,7 @@ export class Liquid {
     this.last = now;
     this.slow = this.slow * 0.9 + gone * 0.1;
     if (this.slow > 0.055 && this.sharp > 0.25) { this.sharp *= 0.75; this.slow = 0.03; }
-    if (!this.still) this.time += gone * 0.16;
+    if (!this.still) this.time += gone * 0.11;
     this.near = ease(this.near, near, 2.2); this.warm = ease(this.warm, warm, 2); this.glow = ease(this.glow, glow, 1.6); this.fade = this.still ? 1 : ease(this.fade, 1, 2.5);
     if (!this.still) this.point = this.point.map((v, i) => ease(v, this.to[i], 2.4));
     const box = canvas.getBoundingClientRect(), scale = this.sharp * Math.min(1, 1600 / (box.width || 1)), width = Math.max(2, Math.round(box.width * scale)), height = Math.max(2, Math.round(box.height * scale));

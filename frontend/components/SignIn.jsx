@@ -55,7 +55,7 @@ export function AccountMenu() {
 
 export function SiteNotice() {
   const { site } = useAccount();
-  return site?.notice ? <p role="status" className="relative z-30 text-[#07100f] [background:var(--aurora)] px-5 py-2.5 text-sm font-medium text-center">{site.notice}</p> : null;
+  return site?.notice ? <p role="status" className="relative z-30 bg-ink text-bg px-5 py-2.5 text-sm font-medium text-center">{site.notice}</p> : null;
 }
 
 // Stands in for an app's start page while an admin has it switched off.

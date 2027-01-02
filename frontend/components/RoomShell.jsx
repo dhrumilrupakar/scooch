@@ -58,10 +58,10 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
         <main className={`relative z-10 min-w-0 min-h-0 flex flex-col ${full || sheet || !panel ? "flex-1" : "lg:flex-1"}`}>{stage}</main>
         <aside inert={full || !panel} aria-label={last.label} className={`min-h-0 flex flex-col overflow-hidden ease-out duration-300 ${full ? "size-0 flex-none"
           : `lg:flex-none lg:transition-[width] ${panel ? "lg:w-[364px]" : "lg:w-0"} ${sheet
-            ? `max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:h-[72%] max-lg:transition-[transform,visibility] max-lg:rounded-t-[28px] ${panel ? "" : "max-lg:translate-y-full max-lg:invisible"}`
+            ? `max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:h-[72%] max-lg:transition-[transform,visibility] max-lg:rounded-t-[22px] ${panel ? "" : "max-lg:translate-y-full max-lg:invisible"}`
             : panel ? "max-lg:flex-1" : "max-lg:h-0"}`}`}>
           {above}
-          <div className={`flex-1 min-h-0 w-full lg:w-[352px] lg:mr-3 flex flex-col overflow-hidden ${sheet ? "max-lg:rounded-t-[28px]" : ""} glass-deep lg:rounded-[26px]`}>
+          <div className={`flex-1 min-h-0 w-full lg:w-[352px] lg:mr-3 flex flex-col overflow-hidden ${sheet ? "max-lg:rounded-t-[22px]" : ""} glass-deep lg:rounded-[20px]`}>
             <div className="shrink-0 flex items-center h-14 pl-5 pr-2">
               <h2 className={app === "music" ? "sign !font-medium text-2xl flex-1" : "text-lg font-medium flex-1"}>{last.label}</h2>
               <button className="icon-btn" aria-label={`Close ${last.label.toLowerCase()}`} onClick={() => setPanel(null)}><Icon name="close" size={18} /></button>
@@ -80,12 +80,12 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
           <div className="flex">{REACTIONS.map((e) => <button key={e} disabled={!connected} onClick={() => session.react(e)} aria-label={`React ${e}`}
             className="size-11 text-2xl rounded-full transition duration-200 hover:bg-white/12 hover:scale-110 active:scale-90 disabled:opacity-40">{e}</button>)}</div>
         </Menu>
-        <Hint text={leave.label}><button className="dock-btn !bg-[#d8433b] hover:!bg-[#e9564d]" aria-label={leave.label} onClick={() => setLeaving(true)}><Icon name="exit" /></button></Hint>
+        <Hint text={leave.label}><button className="dock-btn !text-[#f0948c] hover:!bg-[#b5433b] hover:!text-white" aria-label={leave.label} onClick={() => setLeaving(true)}><Icon name="exit" /></button></Hint>
         </div>
         <div className="flex flex-1 justify-end max-lg:flex-none"><div className="dock glass-deep">
           {all.map((p) => (
             <Hint key={p.id} text={p.label}><button className={`dock-btn ${p.id === "people" ? "max-sm:hidden" : ""}`} aria-pressed={panel === p.id} aria-label={p.label} onClick={() => pick(p.id)}><Icon name={p.icon} />
-              {p.badge > 0 && <span className={`absolute -right-0.5 -top-0.5 grid min-w-5 h-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${p.fresh ? "bg-accent text-black" : "bg-raised text-ink"}`}><NumberFlow value={p.badge} /></span>}</button></Hint>))}
+              {p.badge > 0 && <span className={`absolute -right-0.5 -top-0.5 grid min-w-5 h-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${p.fresh ? "bg-ink text-bg" : "bg-raised text-ink"}`}><NumberFlow value={p.badge} /></span>}</button></Hint>))}
         </div></div>
       </footer>
 
