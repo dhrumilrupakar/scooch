@@ -1,6 +1,6 @@
 "use client";
 import { useAccount } from "@/lib/account";
-import { ErrorText } from "./base";
+import { ErrorText, Logo } from "./base";
 import { Foot } from "./Foot";
 import { GoodToKnow } from "./GoodToKnow";
 import { JoinByCode } from "./JoinByCode";
@@ -32,7 +32,7 @@ export default function Front() {
       <div className="absolute inset-x-0 top-0 h-dvh shade [--at:18%_48%] [mask-image:linear-gradient(#000_70%,transparent)] pointer-events-none" />
       <SiteNotice />
       <header className={`${WIDE} relative z-20 h-20 flex items-center justify-between gap-6`}>
-        <p className="wide font-medium text-xl">scooch</p>
+        <Logo />
         <nav className="flex items-center gap-1 sm:gap-3 text-sm"><a href="#how" className="hidden sm:block px-3 py-2.5 text-ink/80 hover:text-ink">How it works</a><a href="#privacy" className="hidden sm:block px-3 py-2.5 text-ink/80 hover:text-ink">Your privacy</a><Enter short /></nav>
       </header>
       <main className="relative">

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { JoinByCode } from "./JoinByCode";
+import { Logo } from "./base";
 import { Foot } from "./Foot";
 import { Light } from "./Light";
 import { AccountMenu, SiteNotice } from "./SignIn";
@@ -17,7 +18,7 @@ export default function Doors() {
       <div className="absolute inset-x-0 bottom-0 h-[24rem] bg-gradient-to-t from-bg/75 via-bg/50 to-transparent pointer-events-none" />
       <SiteNotice />
       <header className="relative z-20 shrink-0 h-20 px-5 sm:px-10 flex items-center justify-between gap-6">
-        <p className="wide font-medium text-xl">scooch</p>
+        <Logo />
         <div className="flex items-center gap-3"><div className="hidden md:block"><JoinByCode /></div><AccountMenu /></div>
       </header>
       <main className="relative flex-1 flex flex-col justify-end px-5 sm:px-10">
