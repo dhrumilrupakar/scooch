@@ -196,6 +196,7 @@ async def main():
         await host.get_by_text("to carry on from").wait_for(timeout=10000)
         await choose(host, "film.mp4")
         await host.get_by_role("button", name="Play", exact=True).or_(host.get_by_role("button", name="Pause", exact=True)).first.wait_for()
+        await asyncio.sleep(2)  # it starts again by itself, unless the browser wants a click first
         if await host.evaluate("document.querySelector('video').paused"):
             await host.mouse.move(300, 300)
             await host.get_by_role("button", name="Play", exact=True).click()
