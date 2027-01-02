@@ -1,14 +1,17 @@
 """Scooch API: rooms, access control and a mailbox for WebRTC handshakes.
 
-No endpoint here accepts or serves media. Video goes browser to browser.
+No endpoint here accepts or serves media. Films and songs go browser to browser.
 """
 import hashlib
 import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from typing import Annotated, Literal
@@ -17,10 +20,13 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+import auth
+from auth import SignedIn
 from db import NotConfigured, Tx, database_url, db
 
 log = logging.getLogger("scooch")
 app = FastAPI(title="Scooch API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(auth.router)
 
 CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/i/l
 CODE_LENGTH = 8
@@ -39,6 +45,7 @@ class CreateRoom(BaseModel):
     display_name: Name
     password: str | None = Field(default=None, max_length=128)
     max_viewers: int = Field(default=8, ge=1, le=8)
+    kind: Literal["movie", "music"] = "movie"
 
 
 class JoinRoom(BaseModel):
@@ -173,12 +180,14 @@ def health():
         tx.one("SELECT 1 AS ok")
     turn = bool((os.getenv("CLOUDFLARE_TURN_KEY_ID") and os.getenv("CLOUDFLARE_TURN_API_TOKEN"))
                 or os.getenv("TURN_URLS"))
-    return {"ok": True, "database": "postgres" if database_url() else "sqlite", "turn": turn}
+    return {"ok": True, "database": "postgres" if database_url() else "sqlite", "turn": turn, "login": auth.enabled()}
 
 
 @app.post("/api/rooms", status_code=201)
-def create_room(body: CreateRoom, request: Request):
+def create_room(body: CreateRoom, request: Request, user: SignedIn):
     limit(f"create:{client_ip(request)}", 20, 600)
+    if user:
+        limit(f"create-user:{user['id']}", 20, 3600)
     now = time.time()
     password = hash_password(body.password) if body.password else None
     with db.tx() as tx:
@@ -187,9 +196,10 @@ def create_room(body: CreateRoom, request: Request):
         tx.run("DELETE FROM wp_limits WHERE window_start < ?", now - 3600)
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
         host_id, token = add_person(tx, code, body.display_name, "host")
-        tx.run("INSERT INTO wp_rooms VALUES (?, ?, ?, ?, 0, ?, ?, ?)",
-               code, body.name, password, body.max_viewers, host_id, now, now + ROOM_TTL)
-    return {"code": code, "id": host_id, "token": token, "role": "host", "name": body.display_name}
+        tx.run("""INSERT INTO wp_rooms (code, name, password_hash, max_viewers, locked, host_id, created_at, expires_at, kind)
+                  VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)""",
+               code, body.name, password, body.max_viewers, host_id, now, now + ROOM_TTL, body.kind)
+    return {"code": code, "id": host_id, "token": token, "role": "host", "name": body.display_name, "kind": body.kind}
 
 
 @app.get("/api/rooms/{code}")
@@ -197,13 +207,13 @@ def room_info(code: str):
     with db.tx() as tx:
         room = live_room(tx, code)
         host = tx.one("SELECT name, last_seen FROM wp_people WHERE id = ?", room["host_id"])
-    return {"code": room["code"], "name": room["name"], "host_name": host["name"],
+    return {"code": room["code"], "name": room["name"], "kind": room["kind"], "host_name": host["name"],
             "has_password": bool(room["password_hash"]), "locked": bool(room["locked"]),
             "host_online": time.time() - host["last_seen"] < HOST_ACTIVE}
 
 
 @app.post("/api/rooms/{code}/join", status_code=201)
-def join_room(code: str, body: JoinRoom, request: Request):
+def join_room(code: str, body: JoinRoom, request: Request, _: SignedIn):
     limit(f"join:{client_ip(request)}", 40, 600)
     with db.tx() as tx:
         room = live_room(tx, code)
@@ -219,7 +229,31 @@ def join_room(code: str, body: JoinRoom, request: Request):
         if active >= room["max_viewers"]:
             raise HTTPException(409, "This room is full.")
         person_id, token = add_person(tx, room["code"], body.display_name, "viewer")
-    return {"code": room["code"], "id": person_id, "token": token, "role": "viewer", "name": body.display_name}
+    return {"code": room["code"], "id": person_id, "token": token, "role": "viewer", "name": body.display_name,
+            "kind": room["kind"]}
+
+
+@app.get("/api/rooms/{code}/youtube/{video}")
+def youtube_info(code: str, video: str, token: Token):
+    """A video's title, and whether YouTube lets it play on other sites."""
+    with db.tx() as tx:
+        _, me = member(tx, code, token)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video):
+        raise HTTPException(422, "That doesn't look like a YouTube link.")
+    limit(f"youtube:{me['id']}", 60, 600)
+    query = urllib.parse.urlencode({"format": "json", "url": f"https://www.youtube.com/watch?v={video}"})
+    try:
+        with urllib.request.urlopen(f"https://www.youtube.com/oembed?{query}", timeout=6) as response:
+            found = json.load(response)
+        return {"title": str(found["title"])[:200], "artist": str(found["author_name"])[:100]}
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise HTTPException(409, "This video's owner doesn't allow it on other websites. Try another upload of the song.")
+        if exc.code in (400, 404):
+            raise HTTPException(404, "YouTube can't find that video. It may be private or deleted.")
+        raise HTTPException(502, "YouTube didn't answer. Try again in a moment.")
+    except Exception:
+        raise HTTPException(502, "YouTube didn't answer. Try again in a moment.")
 
 
 @app.get("/api/rooms/{code}/ice")

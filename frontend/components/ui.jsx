@@ -19,6 +19,12 @@ const PATHS = {
   subtitles: <><rect x="3.500" y="5.500" width="17" height="13" rx="2" /><path d="M7 14.500h4M13.500 14.500H17M7 11h2M11.500 11H17" /></>,
   tune: <path d="M5 10v4M9 7v10M13 4.500v15M17 8.500v7M21 11v2" />,
   shape: <><rect x="3.500" y="6" width="17" height="12" rx="1.500" /><path d="M7 12h10M9 9.800 6.800 12 9 14.200M15 9.800l2.200 2.200-2.200 2.200" /></>,
+  next: <><path d="M5 5v14l10-7z" fill="currentColor" stroke="none" /><path d="M18 5.500v13" /></>,
+  up: <path d="M12 19V6M6 11.500 12 5.500l6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  lights: <><path d="M12 3v3M4.500 6.500l2 2M19.500 6.500l-2 2" /><path d="M6.500 15a5.500 5.500 0 0 1 11 0z" fill="currentColor" /><path d="M9 19h6" /></>,
+  mask: <><path d="M4 6.500c5-1.800 11-1.800 16 0 .5 7-2.500 11-5.500 11-1.300 0-1.800-1.200-2.500-1.200s-1.200 1.200-2.500 1.200C6.500 17.500 3.500 13.500 4 6.500z" /><path d="M7.500 10.500h3M13.500 10.500h3" /></>,
+  queue: <path d="M4 6.500h16M4 12h10M4 17.500h10M17.500 13.500v6l4-3z" />,
   check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
   chat: <path d="M5 5h14v11h-7l-4 3.500V16H5z" />,
   send: <path d="M5 12h13M12.500 6l6 6-6 6" />,
@@ -29,7 +35,8 @@ export const Icon = ({ name, size = 22 }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>
 );
 
-export const Logo = () => <span className="wide font-bold text-[17px]">scooch</span>;
+export const Logo = ({ app = "movies" }) => <a href="/" className="hover:opacity-80 transition-opacity duration-200">
+  {app === "music" ? <span className="sign text-2xl">OpenGarage</span> : <span className="wide font-bold text-[17px]">scooch</span>}</a>;
 
 export const Field = ({ label, inputRef, ...props }) => (
   <label className="block">
@@ -41,10 +48,10 @@ export const Field = ({ label, inputRef, ...props }) => (
 export const ErrorText = ({ children }) => children ? <p role="alert" className="text-sm text-bad">{children}</p> : null;
 export const Spinner = () => <span className="inline-block size-5 rounded-full border-2 border-white/25 border-t-white animate-spin" aria-hidden="true" />;
 
-export const Centered = ({ title, children }) => (
+export const Centered = ({ title, children, app }) => (
   <main className="min-h-dvh grid place-items-center p-6">
     <div className="w-full max-w-sm space-y-5">
-      <a href="/" className="text-dim hover:text-ink transition-colors duration-200"><Logo /></a>
+      <Logo app={app} />
       <h1 className="text-3xl font-semibold text-balance break-words">{title}</h1>
       {children}
     </div>

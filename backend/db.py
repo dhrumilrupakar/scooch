@@ -32,6 +32,19 @@ SCHEMA = [
 ]
 TABLES = ["wp_rooms", "wp_people", "wp_signals", "wp_limits"]
 
+# Changes made after the first release. Each only adds, so older versions of the site keep working.
+UPDATES = [
+    ["ALTER TABLE wp_rooms ADD COLUMN kind TEXT NOT NULL DEFAULT 'movie'"],
+    ["""CREATE TABLE wp_users (
+        id TEXT PRIMARY KEY, provider TEXT NOT NULL, subject TEXT NOT NULL, email TEXT NOT NULL,
+        name TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL, last_login DOUBLE PRECISION NOT NULL,
+        UNIQUE (provider, subject))""",
+     """CREATE TABLE wp_sessions (
+        token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL)""",
+     "CREATE INDEX wp_sessions_user ON wp_sessions (user_id)"],
+]
+NEW_TABLES = {1: ["wp_users", "wp_sessions"]}
+
 
 class NotConfigured(Exception):
     pass
@@ -126,11 +139,29 @@ class Database:
                         conn.execute(statement)
                     for table in TABLES:
                         conn.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
-                conn.commit()
             else:
                 for statement in SCHEMA:
                     conn.execute(statement)
+                conn.execute("BEGIN IMMEDIATE")
+            self._update(conn, postgres)
+            conn.commit() if postgres else conn.execute("COMMIT")
             self._ready = True
+
+    def _update(self, conn, postgres: bool):
+        """Applies whatever this database has not had yet, in the same transaction as the note of it."""
+        fresh = postgres and not conn.execute("SELECT to_regclass('wp_version') AS t").fetchone()["t"]
+        if fresh or not postgres:
+            conn.execute("CREATE TABLE IF NOT EXISTS wp_version (n INTEGER PRIMARY KEY)")
+        if fresh:
+            conn.execute("ALTER TABLE wp_version ENABLE ROW LEVEL SECURITY")
+        done = conn.execute("SELECT COUNT(*) AS n FROM wp_version").fetchone()["n"]
+        for number in range(done, len(UPDATES)):
+            for statement in UPDATES[number]:
+                conn.execute(statement)
+            if postgres:
+                for table in NEW_TABLES.get(number, []):
+                    conn.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+            conn.execute(f"INSERT INTO wp_version VALUES ({number})")
 
     @contextmanager
     def tx(self):

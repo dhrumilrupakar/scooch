@@ -2,14 +2,22 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { HostSession } from "@/lib/host";
+import { JamGuest } from "@/lib/music/guest";
+import { JamHost } from "@/lib/music/host";
 import { claimSeat, clearSeat, clearViewerSeat, loadName, loadSeat, saveName, saveSeat } from "@/lib/identity";
 import { canHost } from "@/lib/media";
 import { ViewerSession } from "@/lib/viewer";
+import JamRoom from "./JamRoom";
 import Room from "./Room";
+import { SignedIn } from "./SignIn";
 import { Centered, ErrorText, Field, Spinner } from "./ui";
 
 // Decides what to show for a room link: the join form, the room itself, or why neither is possible.
-export default function RoomGate({ code }) {
+export default function RoomGate({ code }) { return <SignedIn><Gate code={code} /></SignedIn>; }
+
+const KINDS = { movie: { host: HostSession, viewer: ViewerSession }, music: { host: JamHost, viewer: JamGuest } };
+
+function Gate({ code }) {
   const [seat, setSeat] = useState(undefined); // undefined = still looking
   const [session, setSession] = useState(null);
   const [blocked, setBlocked] = useState(null);
@@ -21,7 +29,7 @@ export default function RoomGate({ code }) {
     let cancelled = false, release, active;
     (async () => {
       if (!("RTCPeerConnection" in window)) return setBlocked("unsupported");
-      if (seat.role === "host" && !canHost()) return setBlocked("cant-host");
+      if (seat.role === "host" && seat.kind !== "music" && !canHost()) return setBlocked("cant-host");
       release = await claimSeat(seat.id);
       if (cancelled) return release?.();
       if (!release) {
@@ -29,7 +37,7 @@ export default function RoomGate({ code }) {
         clearViewerSeat(code); // a duplicated tab gets its own seat
         return setSeat(null);
       }
-      active = seat.role === "host" ? new HostSession(seat) : new ViewerSession(seat);
+      active = new KINDS[seat.kind ?? "movie"][seat.role](seat);
       active.start();
       setSession(active);
     })();
@@ -37,15 +45,16 @@ export default function RoomGate({ code }) {
   }, [seat, code]);
 
   if (blocked === "other-tab")
-    return <Centered title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab to control the film. To see what your friends see, join here as a viewer.</p>
-      <button className="btn-main w-full" onClick={() => { setBlocked(null); setSeat(null); }}>Join as a viewer</button></Centered>;
+    return <Centered title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab to control what plays. To see what your friends see, join here as a guest.</p>
+      <button className="btn-main w-full" onClick={() => { setBlocked(null); setSeat(null); }}>Join as a guest</button></Centered>;
   if (blocked === "cant-host")
     return <Centered title="This browser can't stream files"><p className="text-dim">Create the room from Chrome or Edge on a computer. You can still watch other people's rooms here.</p><a href="/" className="btn-quiet">Back to start</a></Centered>;
   if (blocked === "unsupported")
-    return <Centered title="This browser can't show watch parties"><p className="text-dim">Open the link in an up-to-date Chrome, Edge, Firefox or Safari.</p></Centered>;
+    return <Centered title="This browser can't open rooms"><p className="text-dim">Open the link in an up-to-date Chrome, Edge, Firefox or Safari.</p></Centered>;
   if (seat === null) return <JoinForm code={code} onSeat={(s) => { saveSeat(s); setSeat(s); }} />;
   if (!session) return <Centered title="Opening the room…"><Spinner /></Centered>;
-  return <Room session={session} onEnded={() => (seat.role === "host" ? clearSeat : clearViewerSeat)(code)} />;
+  const Kind = seat.kind === "music" ? JamRoom : Room;
+  return <Kind session={session} onEnded={() => (seat.role === "host" ? clearSeat : clearViewerSeat)(code)} />;
 }
 
 function JoinForm({ code, onSeat }) {
@@ -74,7 +83,7 @@ function JoinForm({ code, onSeat }) {
   if (failure) return <Centered title="Couldn't open the room"><p className="text-dim">{failure.message}</p><button className="btn-main" onClick={load}>Try again</button></Centered>;
   if (!info) return <Centered title="Finding the room…"><Spinner /></Centered>;
   return (
-    <Centered title={`Join “${info.name}”`}>
+    <Centered title={`Join “${info.name}”`} app={info.kind === "music" ? "music" : "movies"}>
       <p className="text-dim">Hosted by {info.host_name}</p>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Your name" required maxLength={32} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />

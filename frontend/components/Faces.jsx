@@ -67,7 +67,7 @@ export function FaceTiles({ session, state, place }) {
   );
 }
 
-function Tile({ person, stream, speaking, problem, className }) {
+export function Tile({ person, stream, speaking, problem, className }) {
   const ref = useRef(null), { cam, mic, self, name } = person;
   useEffect(() => {
     if (!ref.current) return;

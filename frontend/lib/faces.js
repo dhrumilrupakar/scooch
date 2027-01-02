@@ -36,10 +36,12 @@ export class Faces {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("", "NotSupportedError");
       const stream = await navigator.mediaDevices.getUserMedia(what === "cam" ? { video: CAMERA } : { audio: MICROPHONE });
-      const [track] = stream.getTracks();
-      if (this.stopped) return track.stop();
+      const [raw] = stream.getTracks();
+      if (this.stopped) return raw.stop();
+      raw.onended = () => { if (this.local[kind]) this.turnOff(what); }; // unplugged, or access taken back
+      const track = (what === "cam" && (await this.style?.start(raw))) || raw;
+      if (this.stopped) return raw.stop();
       track.contentHint = what === "cam" ? "motion" : "speech";
-      track.onended = () => { if (this.local[kind] === track) this.turnOff(what); }; // unplugged, or access taken back
       this.local[kind] = track;
       this.changed({ busy: null, [what]: true });
     } catch (error) {
@@ -57,7 +59,17 @@ export class Faces {
     const kind = KINDS[what];
     this.local[kind]?.stop();
     this.local[kind] = null;
+    if (what === "cam") this.style?.stop();
     this.changed({ [what]: false });
+  }
+
+  // A different look for the same camera: swap the picture without anyone noticing a gap.
+  swapVideo(track) {
+    if (!this.local.video || this.stopped) return;
+    track.contentHint = "motion";
+    this.local.video = track;
+    this.set({ self: new MediaStream([track]) });
+    this.feedAll();
   }
 
   changed(patch) {
@@ -216,6 +228,7 @@ export class Faces {
 
   stop() {
     for (const kind of ["audio", "video"]) this.local[kind]?.stop();
+    this.style?.stop();
     this.links.forEach((link) => link.pc?.close());
     this.links.clear();
     this.stopped = true;

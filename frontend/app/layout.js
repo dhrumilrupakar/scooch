@@ -1,9 +1,10 @@
 import "@fontsource-variable/mona-sans/wdth.css";
+import "@fontsource-variable/big-shoulders/wght.css";
 import "./globals.css";
 
 export const metadata = {
-  title: "Scooch",
-  description: "Watch a video from your own laptop together with friends. Nothing is uploaded.",
+  title: "Scooch and OpenGarage",
+  description: "Watch films and play music together with friends, straight from your own devices.",
 };
 export const viewport = { themeColor: "#0b0d12", width: "device-width", initialScale: 1, viewportFit: "cover" };
 

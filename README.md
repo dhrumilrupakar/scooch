@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 in Chrome or Edge, choose a film, and open the invite link in a second tab. Pick **Join as a viewer** there to see both sides at once.
+Open http://localhost:3000 in Chrome or Edge, choose a film, and open the invite link in a second tab. Pick **Join as a guest** there to see both sides at once.
 
 ## Put it on Vercel
 

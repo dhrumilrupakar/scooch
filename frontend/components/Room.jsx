@@ -65,7 +65,7 @@ export default function Room({ session, onEnded }) {
   );
 }
 
-function Invite() {
+export function Invite() {
   const [copied, setCopied] = useState(false);
   async function share() {
     const url = location.href;
@@ -87,7 +87,7 @@ function SettingsMenu({ session, state }) {
     </Menu>
   );
 }
-const Check = ({ label, note, ...props }) => (
+export const Check = ({ label, note, ...props }) => (
   <label className="flex items-center gap-4 cursor-pointer">
     <span className="text-sm flex-1">{label}{note && <span className="block text-dim">{note}</span>}</span>
     <input type="checkbox" role="switch" className="peer sr-only" {...props} />
@@ -95,7 +95,7 @@ const Check = ({ label, note, ...props }) => (
   </label>
 );
 
-function ConfirmButton({ label, question, onConfirm }) {
+export function ConfirmButton({ label, question, onConfirm }) {
   const ref = useRef(null);
   const [error, setError] = useState("");
   return <>
@@ -112,7 +112,7 @@ function ConfirmButton({ label, question, onConfirm }) {
 }
 
 // Keeps screens awake during the film, and asks again after the tab was hidden.
-function useWakeLock(on) {
+export function useWakeLock(on) {
   useEffect(() => {
     if (!on || !navigator.wakeLock) return;
     let lock, done = false;

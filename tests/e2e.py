@@ -224,7 +224,7 @@ async def main():
         await second_tab.goto(url)
         await second_tab.get_by_text("in another tab").wait_for(timeout=8000)
         check("second host tab is stopped", True)
-        await second_tab.get_by_role("button", name="Join as a viewer").click()
+        await second_tab.get_by_role("button", name="Join as a guest").click()
         await second_tab.get_by_label("Room password").fill("popcorn")
         await second_tab.get_by_role("button", name="Join room").click()
         await connected(second_tab)

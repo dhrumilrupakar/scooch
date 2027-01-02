@@ -13,7 +13,7 @@ export function Sidebar({ session, state, isHost }) {
   );
 }
 
-function People({ session, state, isHost }) {
+export function People({ session, state, isHost }) {
   const [error, setError] = useState("");
   const names = state.people.map((p) => p.name);
   return (
@@ -33,7 +33,7 @@ function People({ session, state, isHost }) {
               <div className="flex-1 min-w-0">
                 <p className="truncate">{p.name}{p.id === session.seat.id && <span className="text-dim"> (you)</span>}</p>
                 <p className="text-sm text-dim tabular-nums">{p.role === "host" ? "Host" : !connected ? "Connecting…"
-                  : isHost && stats?.height ? `${stats.height}p at ${(stats.kbps / 1000).toFixed(1)} Mbps${stats.relay ? ", through relay" : ""}` : "Watching"}</p>
+                  : isHost && stats?.height ? `${stats.height}p at ${(stats.kbps / 1000).toFixed(1)} Mbps${stats.relay ? ", through relay" : ""}` : session.seat.kind === "music" ? "Listening" : "Watching"}</p>
               </div>
               {isHost && p.role !== "host" && <button className="btn-quiet !h-8 !px-3 text-sm" aria-label={`Remove ${p.name}`}
                 onClick={() => { setError(""); session.kick(p.id).catch((e) => setError(e.message)); }}>Remove</button>}
@@ -45,7 +45,7 @@ function People({ session, state, isHost }) {
   );
 }
 
-function Chat({ session, state, isHost, connected }) {
+export function Chat({ session, state, isHost, connected }) {
   const list = useRef(null), stick = useRef(true);
   const [text, setText] = useState("");
   useEffect(() => { if (stick.current) list.current.scrollTop = list.current.scrollHeight; }, [state.chat]);

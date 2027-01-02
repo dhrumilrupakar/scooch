@@ -5,7 +5,9 @@ import { api } from "@/lib/api";
 import { handOver } from "@/lib/handoff";
 import { loadName, saveName, saveSeat } from "@/lib/identity";
 import { ACCEPT, canHost, checkFile, formatSize, formatTime } from "@/lib/media";
-import { ErrorText, Field, Glow, Icon, Logo } from "./ui";
+import { JoinByCode } from "./JoinByCode";
+import { AccountMenu } from "./SignIn";
+import { ErrorText, Field, Glow, Logo } from "./ui";
 
 export default function Landing() {
   const router = useRouter();
@@ -48,7 +50,7 @@ export default function Landing() {
       const title = form.name.trim() || `${who}'s room`.slice(0, 60);
       const seat = await api("/rooms", { method: "POST", body: { display_name: who, name: title, password: form.password || null, max_viewers: Number(form.max_viewers) } });
       saveName(who); saveSeat(seat);
-      handOver(file);
+      handOver(file && [file]);
       router.push(`/r/${seat.code}`);
     } catch (err) { setError(err.message); setBusy(false); }
   }
@@ -61,7 +63,7 @@ export default function Landing() {
 
   return (
     <div {...drop} className="relative overflow-clip">
-      <header className="relative z-10 mx-auto max-w-6xl px-5 h-20 flex items-center justify-between gap-6"><Logo /><JoinByCode /></header>
+      <header className="relative z-10 mx-auto max-w-6xl px-5 h-20 flex items-center justify-between gap-6"><Logo /><div className="flex items-center gap-2"><JoinByCode /><AccountMenu /></div></header>
       <main className="mx-auto max-w-6xl px-5 pt-2 pb-16">
         <div className="relative">
           <div className="spill absolute -inset-x-[24%] -top-[18%] -bottom-16"><Glow video={video} idle strength={0.85} /></div>
@@ -115,25 +117,5 @@ export default function Landing() {
         </div>
       </main>
     </div>
-  );
-}
-
-function JoinByCode() {
-  const router = useRouter();
-  const [error, setError] = useState("");
-  function submit(e) {
-    e.preventDefault();
-    const text = new FormData(e.currentTarget).get("code").trim().toLowerCase();
-    const code = text.match(/\/r\/([a-z0-9]+)/)?.[1] ?? text.replace(/[\s-]/g, "");
-    if (!/^[a-z0-9]{8}$/.test(code)) return setError("Room codes have 8 letters and numbers.");
-    router.push(`/r/${code}`);
-  }
-  return (
-    <form onSubmit={submit} className="relative flex gap-1.5">
-      <input name="code" aria-label="Room code or link" placeholder="Room code or link" className="field !h-10 !text-sm w-40 sm:w-52" required
-        autoCapitalize="none" autoComplete="off" spellCheck={false} onChange={() => setError("")} />
-      <button className="btn-quiet !h-10 !text-sm">Join</button>
-      {error && <p role="alert" className="absolute right-0 top-12 text-sm text-bad whitespace-nowrap">{error}</p>}
-    </form>
   );
 }

@@ -135,3 +135,22 @@ def test_cloudflare_turn_credentials(monkeypatch):
     def down(*a, **k): raise OSError("unreachable")
     monkeypatch.setattr(main.urllib.request, "urlopen", down)
     assert len(main.get_ice_servers()) == 1  # still usable without the relay
+
+
+def test_music_rooms_say_so():
+    assert create()["kind"] == "movie"
+    host = create(kind="music")
+    assert join(host["code"]).json()["kind"] == api.get(f"/api/rooms/{host['code']}").json()["kind"] == "music"
+    assert api.post("/api/rooms", json={"name": "x", "display_name": "x", "kind": "other"}).status_code == 422
+
+
+def test_youtube_lookup(monkeypatch):
+    import io, json, urllib.error
+    host = create(kind="music")
+    ask = lambda v, who=host: api.get(f"/api/rooms/{host['code']}/youtube/{v}", headers=auth(who))
+    monkeypatch.setattr(main.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(json.dumps({"title": "Song", "author_name": "Band"}).encode()))
+    assert ask("dQw4w9WgXcQ").json() == {"title": "Song", "artist": "Band"}
+    assert ask("nope").status_code == 422 and ask("dQw4w9WgXcQ", create()).status_code == 401
+    def refuse(*a, **k): raise urllib.error.HTTPError("", 401, "", {}, None)
+    monkeypatch.setattr(main.urllib.request, "urlopen", refuse)
+    assert ask("dQw4w9WgXcQ").status_code == 409
