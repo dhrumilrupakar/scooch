@@ -1,13 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Lights } from "@/lib/music/lights";
-import { quiet } from "@/lib/music/pulse";
-import { DEFAULT_LOOK } from "@/lib/music/rules";
+import { Icon } from "./base";
 import { JoinByCode } from "./JoinByCode";
+import { Cinema, GarageDoor } from "./Places";
 import { AccountMenu, SiteNotice } from "./SignIn";
-import { Glow } from "./ui";
 
 // Two rooms side by side. Whichever you lean towards wakes up: the screen brightens, the garage door rolls up.
 export default function Doors() {
@@ -15,52 +13,36 @@ export default function Doors() {
   useEffect(() => { api("/health", { timeout: 30000 }).catch(() => {}); }, []); // wakes an idle server before it is needed
   const lean = (which) => ({ onPointerEnter: () => setNear(which), onPointerLeave: () => setNear(null), onFocus: () => setNear(which), onBlur: () => setNear(null) });
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div data-app="movies" className="min-h-dvh flex flex-col">
       <SiteNotice />
-      <header className="relative z-20 h-16 shrink-0 px-4 sm:px-6 flex items-center justify-between gap-4">
-        <p className="wide font-bold text-[17px]">scooch <span className="font-normal text-dim hidden sm:inline">movies and music, together</span></p>
-        <div className="flex items-center gap-2"><JoinByCode /><AccountMenu /></div>
+      <header className="shrink-0 px-5 sm:px-8 pt-5 pb-5 flex items-start justify-between gap-6">
+        <div><p className="wide font-bold text-[19px]">scooch</p>
+          <h1 className="mt-1.5 text-lg sm:text-xl font-medium text-white/85 text-balance" style={{ fontStretch: "100%" }}>Watch films and play music with friends, wherever they are.</h1></div>
+        <AccountMenu />
       </header>
-      <main className="flex-1 grid md:grid-cols-2 gap-1 p-1 pt-0">
-        <Link href="/movies" {...lean("movies")} className="group relative overflow-hidden rounded-[6px] min-h-[42dvh] bg-[#07080c] outline-offset-[-4px]">
-          <div className={`absolute inset-0 transition-opacity duration-700 ${near === "movies" ? "opacity-100" : "opacity-55"}`}><Glow idle strength={0.9} /></div>
-          <div className={`absolute left-1/2 top-[13%] w-[72%] max-w-[620px] aspect-[2.1] -translate-x-1/2 overflow-hidden rounded-[3px] shadow-[0_0_0_6px_#050609] transition-[filter] duration-700 ${near === "movies" ? "brightness-150" : "brightness-100"}`}><Glow idle strength={1} /></div>
-          <Seats />
-          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-9 bg-gradient-to-t from-[#07080c] via-[#07080c]/70 to-transparent">
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold">Scooch</h1>
-            <p className="mt-2 text-lg text-white/75 max-w-[32ch] text-balance">Play a film from your laptop and watch it with friends.</p>
-          </div>
-        </Link>
-        <Link href="/music" {...lean("music")} className="group relative overflow-hidden rounded-[6px] min-h-[42dvh] bg-[#0d0704] outline-offset-[-4px]">
-          <GarageDoor open={near === "music"} />
-          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-9 bg-gradient-to-t from-[#0d0704] via-[#0d0704]/70 to-transparent">
-            <h1 className="sign text-5xl sm:text-6xl lg:text-7xl">OpenGarage</h1>
-            <p className="mt-2 text-lg text-white/75 max-w-[32ch] text-balance">Everyone adds songs. The room moves with the music.</p>
-          </div>
-        </Link>
+      <main className="flex-1 grid md:grid-cols-2 gap-2 px-2">
+        <Door href="/movies" {...lean("movies")} place={<Cinema bright={near === "movies"} />} shade="from-[#07080c]" action="Watch a film"
+          name={<span className="wide text-4xl sm:text-5xl xl:text-6xl font-semibold">Scooch</span>}>Play a film from your laptop. Everyone sees it at once, and you can see each other.</Door>
+        <Door app="music" href="/music" {...lean("music")} place={<GarageDoor open={near === "music"} />} shade="from-[#0d0704]" action="Play music"
+          name={<span className="sign text-5xl sm:text-6xl xl:text-7xl">OpenGarage</span>}>Everyone adds songs from their own phone or laptop. The room moves with the music.</Door>
       </main>
-      <footer className="px-6 h-12 flex items-center gap-6 text-sm text-dim"><a href="/privacy" className="hover:text-ink">Privacy</a><a href="https://github.com/dhrumilrupakar/scooch" className="hover:text-ink">Source code</a></footer>
+      <section aria-label="Join a room" className="shrink-0 px-5 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 w-full sm:w-auto"><h2 className="font-semibold" style={{ fontStretch: "100%", letterSpacing: 0 }}>Got an invite?</h2><JoinByCode /></div>
+        <nav className="flex gap-6 text-sm text-dim"><a href="/privacy" className="py-2 hover:text-ink">Privacy</a><a href="https://github.com/dhrumilrupakar/scooch" className="py-2 hover:text-ink">Source code</a></nav>
+      </section>
     </div>
   );
 }
 
-const Seats = () => (
-  <svg className="absolute inset-x-0 bottom-[24%] w-full h-[18%] text-[#050609]" viewBox="0 0 400 60" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    {[0, 1].map((row) => Array.from({ length: 14 }, (_, i) => <rect key={`${row}-${i}`} x={i * 32 - 20 + row * 16} y={10 + row * 18} width="26" height="60" rx="8" fill="currentColor" opacity={row ? 1 : 0.75} />))}
-  </svg>
-);
-
-export function GarageDoor({ open, look = DEFAULT_LOOK, className = "" }) {
-  const canvas = useRef(null), latest = useRef({});
-  latest.current = { open, look };
-  useEffect(() => {
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, start = performance.now();
-    const lights = new Lights(canvas.current, () => {
-      const t = (performance.now() - start) / 1000, level = latest.current.open ? 0.85 : 0.16;
-      const bands = Float32Array.from({ length: 24 }, (_, b) => level * (0.45 + 0.4 * Math.sin(t * 1.3 + b * 1.9) + 0.25 * Math.sin(t * 2.1 + b * 0.7)));
-      return { look: latest.current.look, calm, picture: null, pulse: { ...quiet, level, low: level * 0.6, mid: level * 0.5, high: 0.3, bands, count: Math.floor(t / 1.2), beat: Math.exp(-(t % 1.2) * 3) * level * 0.7 } };
-    });
-    return () => lights.stop();
-  }, []);
-  return <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${className}`} />;
+function Door({ href, app, place, shade, name, action, children, ...lean }) {
+  return (
+    <Link href={href} data-app={app} {...lean} className="group relative flex min-h-[38dvh] overflow-hidden rounded-2xl outline-offset-[-4px]">
+      {place}
+      <div className={`relative mt-auto w-full p-6 sm:p-9 pt-28 bg-gradient-to-t ${shade} via-black/55 to-transparent`}>
+        <h2 className="!tracking-normal">{name}</h2>
+        <p className="mt-2 text-white/80 max-w-[38ch] text-pretty">{children}</p>
+        <span className="btn-main mt-5 group-hover:opacity-100">{action}<span className="transition-transform duration-200 group-hover:translate-x-0.5"><Icon name="send" size={18} /></span></span>
+      </div>
+    </Link>
+  );
 }

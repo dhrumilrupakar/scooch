@@ -224,7 +224,7 @@ export class Sound {
     this.input_?.dispose();
     removeEventListener("pointerdown", this.wake);
     removeEventListener("keydown", this.wake);
-    this.ctx.close();
+    if (this.ctx.state !== "closed") this.ctx.close();
   }
 }
 let registered = false;

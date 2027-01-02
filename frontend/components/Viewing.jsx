@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { VOICES } from "@/lib/sound";
 import { cueAt } from "@/lib/subtitle-text";
-import { Icon, Menu, Options } from "./ui";
+import { Icon, Menu, Options } from "./base";
 
 // Choices about how you watch. Each person's own, remembered in their browser.
 export function usePreference(name, initial) {
@@ -25,17 +25,16 @@ export function pictureStyle(shape) {
   return { objectFit: "contain" };
 }
 
-const PLACE = "right-0 bottom-12 w-64 max-h-[calc(100cqh-5rem)] overflow-y-auto";
-const Heading = ({ children }) => <p className="px-3 pt-2 pb-1 text-xs text-dim">{children}</p>;
+const Heading = ({ children }) => <p className="px-3 pt-2 pb-1 text-sm text-dim">{children}</p>;
 
 export const PictureMenu = ({ shape, onShape }) => (
-  <Menu label="Picture shape" trigger={<Icon name="shape" />} className={PLACE}>
+  <Menu label="Picture shape" trigger={<Icon name="shape" />}>
     {(close) => <Options value={shape} options={SHAPES} onPick={(v) => { onShape(v); close(); }} />}
   </Menu>
 );
 
 export const SoundMenu = ({ session, sound }) => (
-  <Menu label="Sound" trigger={<Icon name="tune" />} className={PLACE}>
+  <Menu label="Sound" trigger={<Icon name="tune" />}>
     {sound.tracks.length > 1 && <>
       <Heading>Audio track, for everyone</Heading>
       <Options value={sound.choice} options={sound.tracks.map((t) => [t.id, t.label, t.detail, !t.playable])} onPick={(id) => session.sound.choose(id)} />
@@ -49,17 +48,17 @@ export function SubtitleMenu({ session, captions, isHost, size, onSize }) {
   const picker = useRef(null), { tracks, choice, loading } = captions;
   const options = [[null, "Off"], ...tracks.map((t) => [t.id, t.label, !t.text ? "picture-based, can't be shown" : t.id === choice && loading ? "loading…" : "", !t.text])];
   return (
-    <Menu label="Subtitles" trigger={<span className={choice != null ? "text-white" : ""}><Icon name="subtitles" /></span>} className={PLACE}>
+    <Menu label="Subtitles" trigger={<span className={choice != null ? "text-accent" : ""}><Icon name="subtitles" /></span>}>
       {(close) => <>
         {!tracks.length && <p className="px-3 py-2 text-sm text-dim">{isHost ? "This file has no subtitles inside." : "This film has no subtitles."}</p>}
         {tracks.length > 0 && <Options value={choice} options={options} onPick={(id) => { session.chooseSubtitles(id); close(); }} />}
         {tracks.length > 0 && <div className="flex gap-1 px-1.5 pt-2 pb-1" role="group" aria-label="Subtitle size">
           {[[0.75, "Small"], [1, "Medium"], [1.35, "Large"]].map(([value, label]) => (
             <button key={value} aria-pressed={size === value} onClick={() => onSize(value)}
-              className={`flex-1 h-8 rounded text-xs font-medium transition-colors duration-150 ${size === value ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}
+              className={`flex-1 h-9 rounded-[8px] text-sm font-medium transition-colors duration-150 ${size === value ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}
         </div>}
         {isHost && <>
-          <button className="w-full rounded px-3 h-9 text-left text-sm text-dim hover:bg-white/10 hover:text-ink transition-colors duration-150" onClick={() => picker.current.click()}>Add a subtitle file</button>
+          <button className="w-full rounded-[10px] px-3 h-10 text-left text-sm text-dim hover:bg-white/10 hover:text-ink transition-colors duration-150" onClick={() => picker.current.click()}>Add a subtitle file</button>
           <input ref={picker} type="file" accept=".srt,.vtt,.ass,.ssa" className="hidden" aria-label="Choose a subtitle file"
             onChange={(e) => { if (e.target.files[0]) session.addSubtitles(e.target.files[0]); e.target.value = ""; close(); }} />
         </>}

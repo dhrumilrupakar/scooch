@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "./ui";
+import { Hint, Icon, Initial } from "./base";
 
 const LABELS = { mic: ["microphone", "mic", "micOff"], cam: ["camera", "cam", "camOff"] };
 
@@ -14,13 +14,13 @@ export function useFullScreen() {
   return full;
 }
 
-export function FaceButtons({ session, faces }) {
+export function FaceButtons({ session, faces, dock }) {
   return ["mic", "cam"].map((what) => {
     const [name, on, off] = LABELS[what], active = faces[what];
     const label = `Turn ${active ? "off" : "on"} ${name}`;
     return (
-      <button key={what} className={`icon-btn ${active ? "!bg-white/18 !text-white" : ""}`} aria-pressed={active} aria-label={label} title={label}
-        disabled={faces.busy === what} onClick={() => session.faces.toggle(what)}><Icon name={active ? on : off} /></button>
+      <Hint key={what} text={label}><button className={dock ? "dock-btn" : `icon-btn ${active ? "!bg-white/18 !text-white" : ""}`} aria-pressed={active} aria-label={label}
+        disabled={faces.busy === what} onClick={() => session.faces.toggle(what)}><Icon name={active ? on : off} /></button></Hint>
     );
   });
 }
@@ -56,8 +56,8 @@ export function FaceTiles({ session, state, place }) {
   const crowd = shown.length > 4, floating = place !== "sidebar";
   return (
     <div role="group" aria-label="Cameras" className={floating
-      ? `fixed right-3 ${place === "corner" ? "top-3" : "top-17"} z-30 grid gap-2 pointer-events-none ${crowd ? "w-56 grid-cols-2" : "w-40"}`
-      : `shrink-0 flex gap-2 overflow-x-auto p-3 bg-bg/65 lg:w-[340px] lg:grid ${columns}`}>
+      ? `fixed right-3 ${place === "corner" ? "top-3" : "top-16"} z-30 grid gap-2 pointer-events-none ${crowd ? "w-56 grid-cols-2" : "w-40"}`
+      : `shrink-0 flex gap-2 overflow-x-auto px-3 pb-2.5 lg:px-0 lg:w-[352px] lg:grid ${columns}`}>
       {shown.map((p) => (
         <Tile key={p.id} person={p} stream={p.self ? faces.self : faces.streams[p.id]?.video} speaking={faces.speaking.includes(p.id)}
           problem={p.self ? null : { blocked: "Can’t connect", connecting: "Connecting…" }[faces.links[p.id] ?? "connecting"]}
@@ -77,9 +77,9 @@ export function Tile({ person, stream, speaking, problem, className }) {
   return (
     <figure className={`relative aspect-[4/3] overflow-hidden rounded-[6px] bg-raised ${className}`}>
       <span className="absolute inset-0 grid place-items-center pb-3 text-white/60">{problem ? <span className="text-xs">{problem}</span>
-        : <span className="wide text-2xl font-semibold" aria-hidden="true">{[...name][0]?.toUpperCase()}</span>}</span>
+        : <Initial name={name} className="size-12 text-xl" />}</span>
       {cam && !problem && <video ref={ref} muted autoPlay playsInline aria-label={`${name}'s camera`} className={`absolute inset-0 size-full object-cover ${self ? "-scale-x-100" : ""}`} />}
-      {speaking && <span className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_2px_#a5b4fc]" aria-hidden="true" />}
+      {speaking && <span className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_2px_var(--accent-color)]" aria-hidden="true" />}
       <figcaption className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1 pt-5 text-xs">
         <span className="truncate">{self ? "You" : name}</span>{!mic && <span className="shrink-0 text-white/75" title="Microphone off"><Icon name="micOff" size={13} /></span>}
       </figcaption>

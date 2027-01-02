@@ -1,3 +1,4 @@
+import { GoodToKnow } from "@/components/GoodToKnow";
 import Landing from "@/components/Landing";
 import { OpenApp, SignedIn, SiteNotice } from "@/components/SignIn";
 
@@ -14,17 +15,9 @@ const NOTES = [
 ];
 
 export default function Movies() {
-  return <>
-    <SignedIn><OpenApp kind="movie"><SiteNotice /><Landing /></OpenApp></SignedIn>
-    <section className="mx-auto max-w-6xl px-5 pb-24 pt-8">
-      <dl>
-        {NOTES.map(([title, text]) => (
-          <div key={title} className="grid md:grid-cols-[1fr_2fr] gap-x-10 gap-y-1.5 py-6 border-t border-line">
-            <dt className="wide text-lg font-semibold">{title}</dt>
-            <dd className="text-dim max-w-[65ch] leading-relaxed text-pretty">{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  </>;
+  return <div data-app="movies"><SignedIn><OpenApp kind="movie">
+    <SiteNotice />
+    <Landing />
+    <GoodToKnow items={NOTES} />
+  </OpenApp></SignedIn></div>;
 }

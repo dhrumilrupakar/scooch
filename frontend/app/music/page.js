@@ -1,3 +1,5 @@
+import { Gallery } from "@/components/Gallery";
+import { GoodToKnow } from "@/components/GoodToKnow";
 import JamLanding from "@/components/JamLanding";
 import { OpenApp, SignedIn, SiteNotice } from "@/components/SignIn";
 
@@ -13,14 +15,10 @@ const NOTES = [
 ];
 
 export default function Music() {
-  return <SignedIn><OpenApp kind="music">
+  return <div data-app="music"><SignedIn><OpenApp kind="music">
     <SiteNotice />
     <JamLanding />
-    <section className="bg-[#0d0704] px-5 sm:px-8 pb-24 pt-10"><dl className="mx-auto max-w-6xl">
-      {NOTES.map(([title, text]) => (
-        <div key={title} className="grid md:grid-cols-[1fr_2fr] gap-x-10 gap-y-1.5 py-6 border-t border-white/12">
-          <dt className="sign text-2xl">{title}</dt><dd className="text-white/70 max-w-[65ch] leading-relaxed text-pretty">{text}</dd>
-        </div>))}
-    </dl></section>
-  </OpenApp></SignedIn>;
+    <Gallery />
+    <GoodToKnow items={NOTES} app="music" />
+  </OpenApp></SignedIn></div>;
 }

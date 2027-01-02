@@ -13,11 +13,11 @@ export function JoinByCode() {
     router.push(`/r/${code}`);
   }
   return (
-    <form onSubmit={submit} className="relative flex gap-1.5">
-      <input name="code" aria-label="Room code or link" placeholder="Room code or link" className="field !h-10 !text-sm w-36 sm:w-52" required
-        autoCapitalize="none" autoComplete="off" spellCheck={false} onChange={() => setError("")} />
-      <button className="btn-quiet !h-10 !text-sm">Join</button>
-      {error && <p role="alert" className="absolute right-0 top-12 text-sm text-bad whitespace-nowrap">{error}</p>}
+    <form onSubmit={submit} className="relative flex flex-1 sm:flex-none gap-2">
+      <input name="code" aria-label="Room code or link" placeholder="Room code or link" className="field sm:!w-60" required
+        aria-describedby={error ? "code-problem" : undefined} autoCapitalize="none" autoComplete="off" spellCheck={false} onChange={() => setError("")} />
+      <button className="btn-quiet">Join</button>
+      {error && <p id="code-problem" role="alert" className="absolute left-0 bottom-full mb-1.5 rounded-[8px] bg-raised px-3 py-1.5 text-sm text-bad whitespace-nowrap">{error}</p>}
     </form>
   );
 }

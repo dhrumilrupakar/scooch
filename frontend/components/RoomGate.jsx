@@ -11,7 +11,8 @@ import { ViewerSession } from "@/lib/viewer";
 import JamRoom from "./JamRoom";
 import Room from "./Room";
 import { SignedIn } from "./SignIn";
-import { Centered, ErrorText, Field, Spinner } from "./ui";
+import { ErrorText, Field } from "./base";
+import { Loading, Scene } from "./Places";
 
 // Decides what to show for a room link: the join form, the room itself, or why neither is possible.
 export default function RoomGate({ code }) { return <SignedIn><Gate code={code} /></SignedIn>; }
@@ -46,14 +47,14 @@ function Gate({ code }) {
   }, [seat, code]);
 
   if (blocked === "other-tab")
-    return <Centered title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab to control what plays. To see what your friends see, join here as a guest.</p>
-      <button className="btn-main w-full" onClick={() => { setBlocked(null); setSeat(null); }}>Join as a guest</button></Centered>;
+    return <Scene title="You're hosting this room in another tab"><p className="text-dim">Go back to that tab to control what plays. To see what your friends see, join here as a guest.</p>
+      <button className="btn-main w-full" onClick={() => { setBlocked(null); setSeat(null); }}>Join as a guest</button></Scene>;
   if (blocked === "cant-host")
-    return <Centered title="This browser can't stream files"><p className="text-dim">Create the room from Chrome or Edge on a computer. You can still watch other people's rooms here.</p><a href="/" className="btn-quiet">Back to start</a></Centered>;
+    return <Scene title="This browser can't stream files"><p className="text-dim">Create the room from Chrome or Edge on a computer. You can still watch other people's rooms here.</p><a href="/" className="btn-quiet">Back to start</a></Scene>;
   if (blocked === "unsupported")
-    return <Centered title="This browser can't open rooms"><p className="text-dim">Open the link in an up-to-date Chrome, Edge, Firefox or Safari.</p></Centered>;
+    return <Scene title="This browser can't open rooms"><p className="text-dim">Open the link in an up-to-date Chrome, Edge, Firefox or Safari.</p></Scene>;
   if (seat === null) return <JoinForm code={code} onSeat={(s) => { saveSeat(s); setSeat(s); }} />;
-  if (!session) return <Centered title="Opening the room…"><Spinner /></Centered>;
+  if (!session) return <Loading>Opening the room…</Loading>;
   const Kind = seat.kind === "music" ? JamRoom : Room;
   return <Kind session={session} onEnded={() => (seat.role === "host" ? clearSeat : clearViewerSeat)(code)} />;
 }
@@ -81,18 +82,18 @@ function JoinForm({ code, onSeat }) {
   }
 
   if (failure?.status === 404)
-    return <Centered title="This room has closed"><p className="text-dim">Check the link with whoever sent it, or start a room of your own.</p><a className="btn-main" href="/">Start a room</a></Centered>;
-  if (failure) return <Centered title="Couldn't open the room"><p className="text-dim">{failure.message}</p><button className="btn-main" onClick={load}>Try again</button></Centered>;
-  if (!info) return <Centered title="Finding the room…"><Spinner /></Centered>;
+    return <Scene title="This room has closed"><p className="text-dim">Check the link with whoever sent it, or start a room of your own.</p><a className="btn-main" href="/">Start a room</a></Scene>;
+  if (failure) return <Scene title="Couldn't open the room"><p className="text-dim">{failure.message}</p><button className="btn-main" onClick={load}>Try again</button></Scene>;
+  if (!info) return <Loading>Finding the room…</Loading>;
   return (
-    <Centered title={`Join “${info.name}”`} app={info.kind === "music" ? "music" : "movies"}>
-      <p className="text-dim">Hosted by {info.host_name}</p>
+    <Scene title={`Join “${info.name}”`} app={info.kind === "music" ? "music" : "movies"}>
+      <p className="text-dim">{info.host_name} is {info.kind === "music" ? "playing music" : "showing a film"} and saved you a spot.{!info.host_online && " They’re away right now, but you can wait inside."}</p>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Your name" required maxLength={32} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
         {info.has_password && <Field label="Room password" type="password" required autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />}
         <ErrorText>{error}</ErrorText>
         <button className="btn-main w-full" disabled={busy}>{busy ? "Joining…" : "Join room"}</button>
       </form>
-    </Centered>
+    </Scene>
   );
 }

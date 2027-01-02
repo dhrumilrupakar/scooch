@@ -4,9 +4,9 @@ import { ACCEPT, formatTime } from "@/lib/media";
 import { QUALITIES } from "@/lib/rtc";
 import { FaceButtons } from "./Faces";
 import { PictureMenu, SoundMenu, SubtitleLine, SubtitleMenu, pictureStyle, usePreference } from "./Viewing";
-import { Icon, Menu, Options, Spinner } from "./ui";
+import { Icon, Menu, Options, Spinner } from "./base";
 
-export function HostStage({ video, session, state, full }) {
+export function HostStage({ video, session, state, full, grow }) {
   const picker = useRef(null);
   const [dragging, setDragging] = useState(false);
   const { file, playback, problem, resume } = state;
@@ -14,14 +14,14 @@ export function HostStage({ video, session, state, full }) {
   const choose = (files) => { if (files?.[0]) session.openFile(files[0]); };
 
   return (
-    <Frame video={video} full={full} session={session} state={state} media={file && { title: file.name, ...playback }}
+    <Frame video={video} full={full} grow={grow} session={session} state={state} media={file && { title: file.name, ...playback }}
       canControl={Boolean(file)} onPick={() => picker.current.click()}
       dropProps={{
         onDragOver: (e) => { e.preventDefault(); setDragging(true); },
         onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); },
         onDrop: (e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files); },
       }}
-      footer={<><Notice problem={problem} onClose={file ? () => session.set({ problem: null }) : null} /><HostHealth state={state} /></>}>
+      above={<Notice problem={problem} onClose={file ? () => session.set({ problem: null }) : null} />}>
       <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file"
         onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
       {(!file || dragging) && (
@@ -37,7 +37,7 @@ export function HostStage({ video, session, state, full }) {
   );
 }
 
-export function ViewerStage({ video, session, state, full }) {
+export function ViewerStage({ video, session, state, full, grow }) {
   const [needsTap, setNeedsTap] = useState(false);
   const { stream, media, status, attempts, people } = state;
   const host = people.find((p) => p.role === "host")?.name ?? "the host";
@@ -66,8 +66,8 @@ export function ViewerStage({ video, session, state, full }) {
   else if (media.ended) cover = <p>That's the end.</p>;
 
   return (
-    <Frame video={video} full={full} session={session} state={state} media={media?.title ? media : null}
-      canControl={status === "connected" && Boolean(media?.viewersControl)} footer={<ViewerHealth state={state} />}>
+    <Frame video={video} full={full} grow={grow} session={session} state={state} media={media?.title ? media : null}
+      canControl={status === "connected" && Boolean(media?.viewersControl)}>
       {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-lg p-6 bg-[#07080c]/80 backdrop-blur-md">{cover}</div>}
       {!cover && media?.paused && <span className="wide absolute left-5 top-4 text-lg font-semibold pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
       {needsTap && !cover && <button className="btn-main absolute z-20 left-1/2 top-6 -translate-x-1/2" onClick={() => { video.current.muted = false; video.current.play(); setNeedsTap(false); }}><Icon name="volume" />Turn on sound</button>}
@@ -75,7 +75,7 @@ export function ViewerStage({ video, session, state, full }) {
   );
 }
 
-function Frame({ full, video, session, state, media, canControl, onPick, dropProps, footer, children }) {
+function Frame({ full, grow, video, session, state, media, canControl, onPick, dropProps, above, children }) {
   const timer = useRef(null), clock = useRef(null);
   const [idle, setIdle] = useState(false);
   const [volume, setVolume] = useState(1);
@@ -104,7 +104,7 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
   };
   useEffect(() => {
     const keys = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, button, summary, dialog")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, textarea, select, button, summary, [role=dialog], [role=alertdialog]")) return;
       const skip = (s) => canControl && session.control("seek", media.time + s);
       const action = { " ": toggle, k: toggle, f: fullscreen, m: mute, ArrowLeft: () => skip(-10), ArrowRight: () => skip(10) }[e.key];
       if (action) { e.preventDefault(); wake(); action(); }
@@ -115,8 +115,9 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
 
   const hide = idle && media && !media.paused;
   return <>
+    {above}
     <div {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
-      className={`relative min-h-0 overflow-hidden [container-type:size] ${full ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
+      className={`relative min-h-0 overflow-hidden lg:mx-3 lg:rounded-[6px] bg-black/40 [container-type:size] ${full ? "flex-1 lg:!mx-0 lg:!rounded-none" : grow ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
       <video ref={video} playsInline autoPlay={!isHost} className="absolute inset-0 m-auto size-full" style={pictureStyle(shape)} />
       {media && !media.hasVideo && (
         <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-[#07080c]/70">
@@ -130,13 +131,13 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
           <div className="text-4xl">{r.emoji}</div><div className="text-xs bg-black/60 rounded px-1.5">{r.name}</div></div>)}
       </div>
       {media && (
-        <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 sm:px-5 pb-2 pt-16 transition-opacity duration-300 ${hide ? "opacity-0 focus-within:opacity-100 has-[details[open]]:opacity-100" : ""}`}>
+        <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 sm:px-5 pb-2 pt-16 transition-opacity duration-300 ${hide ? "opacity-0 focus-within:opacity-100 has-data-[state=open]:opacity-100" : ""}`}>
           <Seek media={media} clock={clock} disabled={!canControl} onSeek={(t) => session.control("seek", t)} />
           <div className="flex items-center gap-0.5 -mx-2">
             {canControl && <button className="icon-btn !size-11 !text-white" onClick={toggle} aria-label={media.ended ? "Play again" : media.paused ? "Play" : "Pause"}>
               <Icon name={media.ended ? "replay" : media.paused ? "play" : "pause"} size={26} /></button>}
             <button className="icon-btn" onClick={mute} aria-label={level ? "Mute" : "Unmute"}><Icon name={level ? "volume" : "muted"} /></button>
-            <div className="seek w-20 hidden sm:flex" style={{ "--at": level }}><div className="rail" />
+            <div className="seek w-20 hidden sm:flex" style={{ "--at": level, "--seek": "#fff" }}><div className="rail" />
               <input type="range" min="0" max="1" step="0.02" aria-label="Volume" value={level}
                 onChange={(e) => setLevel(Number(e.target.value))} /></div>
             <span className="text-sm tabular-nums px-3 whitespace-nowrap"><span ref={clock}>{formatTime(media.time)}</span><span className="text-white/60"> / {formatTime(media.duration)}</span></span>
@@ -155,12 +156,11 @@ function Frame({ full, video, session, state, media, canControl, onPick, dropPro
         </div>
       )}
     </div>
-    <div className={`shrink-0 ${full ? "hidden" : ""}`}>{footer}</div>
   </>;
 }
 
 const Picker = ({ label, value, options, onPick }) => (
-  <Menu label={label} trigger={options.find(([v]) => v === value)?.[1] ?? value} className="right-0 bottom-12 min-w-32">
+  <Menu label={label} trigger={options.find(([v]) => v === value)?.[1] ?? value} className="w-auto min-w-40">
     {(close) => <Options value={value} options={options} onPick={(v) => { onPick(v); close(); }} />}
   </Menu>
 );
@@ -204,10 +204,10 @@ function Notice({ problem, onClose }) {
   if (!problem) return null;
   const copy = async () => { try { await navigator.clipboard.writeText(problem.command); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
   return (
-    <div role="alert" className="flex gap-3 p-4 bg-panel">
+    <div role="alert" className="relative z-30 mx-3 mb-2 flex gap-3 rounded-2xl bg-raised p-4">
       <div className="flex-1 min-w-0 space-y-2 text-sm">
         <p>{problem.text}</p>
-        {problem.command && <div className="flex gap-2"><code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap rounded bg-bg px-3 py-2 font-mono text-xs select-all">{problem.command}</code>
+        {problem.command && <div className="flex gap-2"><code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap rounded-[8px] bg-bg px-3 py-2 font-mono text-xs select-all">{problem.command}</code>
           <button className="btn-quiet !h-8 !px-3 text-xs" onClick={copy}>{copied ? "Copied" : "Copy"}</button></div>}
         {problem.command && <p className="text-dim">Run it in a terminal from the file's folder. It needs the free tool FFmpeg.</p>}
       </div>
@@ -216,33 +216,31 @@ function Notice({ problem, onClose }) {
   );
 }
 
-const bar = "flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 text-sm text-white/65 tabular-nums min-h-11";
 const mbps = (kbps) => `${(kbps / 1000).toFixed(1)} Mbps`;
 
-function HostHealth({ state }) {
+// How things are going, in one line for under the room's name, with the numbers for whoever wants them.
+export function health(state, isHost) {
+  return isHost ? hostHealth(state) : viewerHealth(state);
+}
+
+function hostHealth(state) {
   const live = Object.values(state.peers).filter((p) => p.status === "connected" && p.stats);
   const stuck = state.people.filter((p) => state.peers[p.id]?.stuck).map((p) => p.name);
-  const warning = stuck.length > 0 && <span role="status" className="text-warn">{stuck.join(", ")} can’t connect: one of your networks is blocking it. Try a phone hotspot or other Wi-Fi, on either side.</span>;
-  if (!live.length) return <p className={bar}>{warning || (state.people.length > 1) ? warning || "Connecting your viewers…" : "Nobody's watching yet. Send the invite link to a friend."}</p>;
-  const total = live.reduce((sum, p) => sum + p.stats.kbps, 0);
+  const blocked = stuck.length > 0 && `${stuck.join(", ")} can’t connect: one of your networks is blocking it. Try a phone hotspot or other Wi-Fi, on either side.`;
+  if (!live.length) return { tone: "off", text: state.people.length > 1 ? "Connecting your friends…" : "Nobody’s here yet. Send the invite.", warning: blocked };
   const playing = state.file && !state.playback.paused && state.playback.hasVideo;
   const lower = state.quality === "720" ? "Fewer viewers would help." : "Choosing 720p may look steadier.";
   const limits = live.map((p) => p.stats.limit);
-  return <div className={bar}>
-    <span><span className="text-good" aria-hidden="true">● </span>{live.length} watching</span><span>Sending {mbps(total)}</span>
-    {warning}
-    {playing && limits.includes("cpu") && <span className="text-warn">Your laptop is working at its limit. {lower} Plugging in the charger helps too.</span>}
-    {playing && !limits.includes("cpu") && limits.includes("bandwidth") && <span className="text-warn">Your upload speed is limiting quality. {lower}</span>}
-  </div>;
+  const slow = playing && (limits.includes("cpu") ? `Your laptop is working at its limit. ${lower} Plugging in the charger helps too.`
+    : limits.includes("bandwidth") && `Your upload speed is limiting quality. ${lower}`);
+  return { tone: blocked || slow ? "warn" : "good", text: `${live.length} watching`, warning: blocked || slow,
+    details: [["Sending", mbps(live.reduce((sum, p) => sum + p.stats.kbps, 0))], ...live.map((p) => [state.people.find((q) => q.id === p.id)?.name ?? "Friend", p.stats.height ? `${p.stats.height}p` : "Sound only"])] };
 }
 
-function ViewerHealth({ state }) {
+function viewerHealth(state) {
   const { stats, status, media } = state;
-  if (status !== "connected" || !stats) return <p className={bar}>{status === "connected" ? "Connected" : "Not connected"}</p>;
-  const quality = stats.loss > 5 || stats.rtt > 400 ? ["Weak connection", "text-bad"] : stats.loss > 1.5 || stats.rtt > 200 ? ["Fair connection", "text-warn"] : ["Good connection", "text-good"];
-  return <div className={bar}>
-    <span><span className={quality[1]} aria-hidden="true">● </span>{quality[0]}</span>
-    {media?.hasVideo && !media.paused && stats.height > 0 && <><span>{stats.width}×{stats.height}</span><span>{stats.fps} fps</span></>}
-    <span>{mbps(stats.kbps)}</span>{stats.relay && <span>Through relay</span>}
-  </div>;
+  if (status !== "connected" || !stats) return { tone: status === "connected" ? "good" : "off", text: status === "connected" ? "Good connection" : status === "waiting" ? "The host is away" : "Connecting…" };
+  const [tone, text] = stats.loss > 5 || stats.rtt > 400 ? ["bad", "Weak connection"] : stats.loss > 1.5 || stats.rtt > 200 ? ["warn", "Fair connection"] : ["good", "Good connection"];
+  return { tone, text, details: [...(media?.hasVideo && !media.paused && stats.height > 0 ? [["Picture", `${stats.width}×${stats.height}`], ["Frames", `${stats.fps} a second`]] : []),
+    ["Receiving", mbps(stats.kbps)], ["Lost on the way", `${stats.loss.toFixed(1)}%`], ["Route", stats.relay ? "Through relay" : "Direct"]] };
 }

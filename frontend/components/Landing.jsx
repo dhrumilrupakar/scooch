@@ -1,16 +1,19 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { handOver } from "@/lib/handoff";
 import { loadName, saveName, saveSeat } from "@/lib/identity";
 import { ACCEPT, canHost, checkFile, formatSize, formatTime } from "@/lib/media";
 import { JoinByCode } from "./JoinByCode";
 import { AccountMenu } from "./SignIn";
-import { ErrorText, Field, Glow, Logo } from "./ui";
+import NumberFlow from "@number-flow/react";
+import { ErrorText, Field, Glow, Icon, Logo } from "./base";
+import { BorderBeam } from "./magicui/border-beam";
 
 export default function Landing() {
-  const router = useRouter();
+  const router = useRouter(), { user } = useAccount();
   const video = useRef(null), picker = useRef(null), nameField = useRef(null);
   const [hosting, setHosting] = useState(true);
   const [file, setFile] = useState(null);
@@ -22,7 +25,8 @@ export default function Landing() {
   const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
 
   useEffect(() => { api("/health", { timeout: 30000 }).catch(() => {}); }, []); // wakes an idle server before it is needed
-  useEffect(() => { setHosting(canHost()); setForm((f) => ({ ...f, display_name: loadName() })); }, []);
+  useEffect(() => { setHosting(canHost()); }, []);
+  useEffect(() => { setForm((f) => ({ ...f, display_name: f.display_name || loadName() || user?.name || "" })); }, [user]);
   useEffect(() => {
     if (!file) return;
     const url = URL.createObjectURL(file);
@@ -62,60 +66,69 @@ export default function Landing() {
   };
 
   return (
-    <div {...drop} className="relative overflow-clip">
-      <header className="relative z-10 mx-auto max-w-6xl px-5 h-20 flex items-center justify-between gap-6"><Logo /><div className="flex items-center gap-2"><JoinByCode /><AccountMenu /></div></header>
-      <main className="mx-auto max-w-6xl px-5 pt-2 pb-16">
-        <div className="relative">
-          <div className="spill absolute -inset-x-[24%] -top-[18%] -bottom-16"><Glow video={video} idle strength={0.85} /></div>
-          <section className={`relative rounded-[6px] overflow-hidden bg-[#07080c] min-h-[420px] lg:min-h-0 lg:aspect-[2.1] flex flex-col justify-end transition-shadow duration-300 ${dragging ? "shadow-[inset_0_0_0_3px_#fff]" : ""}`}>
-            <video ref={video} muted loop playsInline className={`absolute inset-0 size-full object-cover transition-opacity duration-700 ${file ? "opacity-100" : "opacity-0"}`}
-              onLoadedMetadata={(e) => { const v = e.target; setAbout([formatTime(v.duration), v.videoHeight && `${v.videoWidth}×${v.videoHeight}`, formatSize(file.size)].filter(Boolean).join("   ")); }}
-              onError={() => file && setAbout("This browser can't play it as it is. The room shows you how to convert it.")} />
-            {file && <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />}
-            <div className="relative p-6 sm:p-10 lg:p-12">
-              {file ? <>
-                <h1 className="text-2xl sm:text-4xl font-semibold break-words line-clamp-2">{file.name}</h1>
-                <p className="mt-2 text-white/75 whitespace-pre-wrap tabular-nums">{about}</p>
-                <button className="btn-quiet mt-6 backdrop-blur" onClick={() => picker.current.click()}>Choose another</button>
-              </> : <>
-                <h1 className="text-[clamp(2.25rem,6vw,4.75rem)] leading-[1.02] font-semibold max-w-[13ch]">Your film, everyone’s screen.</h1>
-                <p className="mt-5 text-lg text-white/70 max-w-[46ch] text-pretty">{hosting
-                  ? "Choose a video on this computer and send friends a link. They watch it live, straight from you, with nothing uploaded."
-                  : "Open this page in Chrome or Edge on a computer to play your own films. On this device you can join a friend's room with their code."}</p>
-                {hosting && <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-                  <button className="btn-main !h-12 !px-5" onClick={() => picker.current.click()}>Choose a film</button>
-                  <span className="text-white/60 hidden sm:block">or drop it anywhere on this page</span>
-                </div>}
-              </>}
-            </div>
-            <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file" onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
-          </section>
+    <div {...drop} data-app="movies" className="relative overflow-clip">
+      <header className="relative z-20 mx-auto max-w-7xl px-5 sm:px-8 h-20 flex items-center justify-between gap-6"><Logo /><div className="flex items-center gap-3"><div className="hidden sm:block"><JoinByCode /></div><AccountMenu /></div></header>
+      <main className="mx-auto max-w-7xl px-5 sm:px-8 pb-16">
+        <div className={`grid gap-6 items-stretch ${hosting ? "lg:grid-cols-[1fr_21rem] xl:grid-cols-[1fr_23rem]" : ""}`}>
+          <div className="relative">
+            <div className="spill absolute -inset-x-[20%] -top-[16%] -bottom-[22%]"><Glow video={video} idle strength={0.85} /></div>
+            <section className="relative h-full rounded-[6px] overflow-hidden bg-[#07080c] min-h-[380px] lg:min-h-[500px] flex flex-col justify-end">
+              <video ref={video} muted loop playsInline className={`absolute inset-0 size-full object-cover transition-opacity duration-700 ${file ? "opacity-100" : "opacity-0"}`}
+                onLoadedMetadata={(e) => { const v = e.target; setAbout([formatTime(v.duration), v.videoHeight && `${v.videoWidth}×${v.videoHeight}`, formatSize(file.size)].filter(Boolean).join("   ")); }}
+                onError={() => file && setAbout("This browser can't play it as it is. The room shows you how to convert it.")} />
+              {file && <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />}
+              {(dragging || file) && <BorderBeam size={220} duration={7} borderWidth={3} colorFrom="#ffffff" colorTo="#7c83ff" />}
+              <div className="relative p-6 sm:p-10">
+                {file ? <>
+                  <h1 className="text-2xl sm:text-4xl font-semibold break-words line-clamp-2">{file.name}</h1>
+                  <p className="mt-2 text-white/80 whitespace-pre-wrap tabular-nums">{about}</p>
+                  <button className="btn-quiet mt-6 backdrop-blur" onClick={() => picker.current.click()}>Choose another</button>
+                </> : <>
+                  <h1 className="text-[clamp(2.25rem,5vw,4.5rem)] leading-[1.02] font-semibold max-w-[13ch]">{dragging ? "Drop it here." : "Your film, everyone’s screen."}</h1>
+                  <p className="mt-5 text-lg text-white/75 max-w-[44ch] text-pretty">{hosting
+                    ? "Friends open your link and watch it live, straight from this laptop. Nothing is uploaded."
+                    : "To play your own films, open this page in Chrome or Edge on a computer. On this device you can join a friend’s room with their code."}</p>
+                  {hosting ? <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <button className="btn-main !h-12 !px-6" onClick={() => picker.current.click()}>Choose a film</button>
+                    <span className="text-white/65 hidden sm:block">or drop it anywhere on this page</span>
+                  </div> : <div className="mt-7"><JoinByCode /></div>}
+                </>}
+              </div>
+              <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file" onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
+            </section>
+          </div>
 
           {hosting && (
-            <form onSubmit={submit} className="relative mt-4 rounded-[6px] bg-bg/80 backdrop-blur-xl p-4 sm:p-5">
-              <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-                <div className="sm:w-64"><Field inputRef={nameField} label="Your name" required maxLength={32} autoComplete="nickname" {...bind("display_name")} /></div>
-                <div className="flex-1" />
-                <button className="btn-main" disabled={busy}>{busy ? "Creating…" : "Create room"}</button>
+            <form onSubmit={submit} aria-label="Your room" className="ticket relative flex flex-col rounded-2xl bg-panel" style={{ "--tear": "calc(100% - 8.500rem)" }}>
+              <div className="flex-1 p-6 space-y-4">
+                <h2 className="text-2xl font-semibold">{form.name.trim() || "Tonight’s room"}</h2>
+                <Field inputRef={nameField} label="Your name" required maxLength={32} autoComplete="nickname" {...bind("display_name")} />
+                <Field label="Room name" hint="optional" maxLength={60} placeholder="Friday film night" {...bind("name")} />
+                <Field label="Password" hint="optional" type="password" maxLength={128} autoComplete="new-password" {...bind("password")} />
+                <Seating value={form.max_viewers} onPick={(max_viewers) => setForm({ ...form, max_viewers })} />
               </div>
-              <details className="group mt-3">
-                <summary className="inline-flex items-center gap-1.5 text-sm text-dim hover:text-ink transition-colors duration-200">Room options
-                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="transition-transform duration-200 group-open:rotate-180"><path d="m2.500 4.500 3.500 3.500 3.500-3.500" fill="none" stroke="currentColor" strokeWidth="1.600" /></svg></summary>
-                <div className="grid sm:grid-cols-3 gap-4 pt-4">
-                  <Field label="Room name" maxLength={60} placeholder="Friday film night" {...bind("name")} />
-                  <Field label="Password" type="password" maxLength={128} autoComplete="new-password" {...bind("password")} />
-                  <div><p id="seats" className="mb-1.5 text-sm font-medium">Most viewers</p>
-                    <div role="group" aria-labelledby="seats" className="flex h-11 rounded-md bg-white/6 p-1">
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <button type="button" key={n} aria-pressed={form.max_viewers === n} onClick={() => setForm({ ...form, max_viewers: n })}
-                        className={`flex-1 rounded text-sm font-medium transition-colors duration-200 ${form.max_viewers === n ? "bg-white/18" : "text-dim hover:text-ink"}`}>{n}</button>)}
-                    </div></div>
-                </div>
-              </details>
-              {error && <div className="mt-3"><ErrorText>{error}</ErrorText></div>}
+              <div className="h-[8.500rem] border-t-2 border-dashed border-white/15 mx-3.5 px-2.5 flex flex-col justify-center gap-3">
+                {error ? <ErrorText>{error}</ErrorText> : <p className="text-sm text-dim text-pretty">{file ? "You’ll get a link to send to your friends." : "You can also open the room first and choose a film inside."}</p>}
+                <button className="btn-main w-full !h-12" disabled={busy}>{busy ? "Opening…" : "Open the room"}</button>
+              </div>
             </form>
           )}
         </div>
       </main>
+    </div>
+  );
+}
+
+// Pick how many friends fit by pointing at the last seat.
+function Seating({ value, onPick }) {
+  const [over, setOver] = useState(0), shown = over || value;
+  return (
+    <div>
+      <p id="seats" className="mb-2 text-sm font-medium">Seats for friends <span className="font-normal text-dim"><NumberFlow value={shown} /></span></p>
+      <div role="group" aria-labelledby="seats" className="grid grid-cols-8 -mx-1" onPointerLeave={() => setOver(0)}>
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <button type="button" key={n} aria-pressed={value === n} aria-label={`${n} ${n === 1 ? "seat" : "seats"}`} onPointerEnter={(e) => e.pointerType === "mouse" && setOver(n)} onClick={() => onPick(n)}
+          className={`grid place-items-center h-11 rounded-[8px] transition-colors duration-150 ${n <= shown ? "text-accent" : "text-white/22"}`}><Icon name="seat" size={28} /></button>)}
+      </div>
     </div>
   );
 }

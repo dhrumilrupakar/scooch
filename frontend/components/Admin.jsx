@@ -1,10 +1,14 @@
 "use client";
+import NumberFlow from "@number-flow/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { Analytics } from "./Analytics";
-import { Check } from "./Room";
-import { Centered, ErrorText, Logo, Spinner } from "./ui";
+import { toast } from "sonner";
+import { Tabs, TabsContent, TabsHighlight, TabsHighlightItem, TabsList, TabsTrigger } from "./animate-ui/tabs";
+import { Confirm, ErrorText, Initial, Logo, Spinner, Toggle } from "./base";
+import { Scene } from "./Places";
+import { Notices } from "./Providers";
 
 const post = (path, body) => api(`/admin/${path}`, { method: "POST", body: body ?? {} });
 const ago = (seconds) => seconds < 90 ? "just now" : seconds < 5400 ? `${Math.round(seconds / 60)} min ago` : seconds < 129600 ? `${Math.round(seconds / 3600)} hours ago` : `${Math.round(seconds / 86400)} days ago`;
@@ -13,16 +17,21 @@ export const APPS = { movie: "Scooch", music: "OpenGarage" };
 export default function Admin() {
   const account = useAccount();
   const [tab, setTab] = useState("now");
-  if (!account.required) return <Centered title="Turn on login first"><p className="text-dim">The admin page needs to know who you are. Set up Google or Yahoo sign-in and add your address to ADMIN_EMAILS.</p></Centered>;
-  if (!account.user?.admin) return <Centered title="There’s nothing here"><p className="text-dim">This page doesn’t exist, or isn’t meant for the account you’re using.</p><a className="btn-main" href="/">Back to start</a></Centered>;
+  if (!account.required) return <Scene title="Turn on login first"><p className="text-dim">The admin page needs to know who you are. Set up Google or Yahoo sign-in and add your address to ADMIN_EMAILS.</p></Scene>;
+  if (!account.user?.admin) return <Scene title="There’s nothing here"><p className="text-dim">This page doesn’t exist, or isn’t meant for the account you’re using.</p><a className="btn-main" href="/">Back to start</a></Scene>;
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 pb-20">
-      <header className="h-16 flex items-center gap-4"><Logo /><span className="text-dim">Admin</span></header>
-      <div role="tablist" className="flex gap-1 border-b border-line mb-8">
-        {[["now", "Right now"], ["numbers", "Analytics"], ["people", "People"], ["site", "Site"]].map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`px-3 h-11 font-semibold transition-colors ${tab === id ? "shadow-[inset_0_-2px_0_#fff]" : "text-dim hover:text-ink"}`}>{label}</button>))}
-      </div>
-      {{ now: <Now />, numbers: <Analytics />, people: <People />, site: <Site /> }[tab]}
+    <div data-app="movies" className="min-h-dvh">
+      <Tabs value={tab} onValueChange={setTab} className="mx-auto max-w-6xl px-4 sm:px-8 pb-24">
+        <header className="sticky top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 py-4 flex flex-wrap items-center gap-x-6 gap-y-3 bg-bg/90 backdrop-blur">
+          <Logo /><span className="text-dim -ml-3">Admin</span>
+          <TabsHighlight className="absolute inset-0 rounded-[8px] bg-white/16"><TabsList className="flex max-sm:w-full sm:ml-auto rounded-[10px] bg-white/8 p-1">
+            {[["now", "Right now"], ["numbers", "Analytics"], ["people", "People"], ["site", "Site"]].map(([id, label]) => (
+              <TabsHighlightItem key={id} value={id} className="flex-1"><TabsTrigger value={id} className="relative z-10 w-full h-10 px-3 sm:px-4 rounded-[8px] text-sm font-medium whitespace-nowrap text-dim transition-colors data-[state=active]:text-ink">{label}</TabsTrigger></TabsHighlightItem>))}
+          </TabsList></TabsHighlight>
+        </header>
+        {[["now", Now], ["numbers", Analytics], ["people", People], ["site", Site]].map(([id, Page]) => <TabsContent key={id} value={id} transition={{ duration: 0.15 }} className="pt-8">{tab === id && <Page />}</TabsContent>)}
+      </Tabs>
+      <Notices />
     </div>
   );
 }
@@ -43,61 +52,62 @@ function useLoad(path, every) {
 }
 
 function Now() {
-  const { data, error, load, setError } = useLoad("overview", 15_000);
+  const { data, error, load } = useLoad("overview", 15_000), [closing, setClosing] = useState(null);
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <Spinner />;
   const live = data.rooms.filter((r) => r.live), people = live.reduce((n, r) => n + r.people, 0);
-  const close = (room) => confirm(`Close “${room.name}” for everyone in it?`) && post(`rooms/${room.code}/close`).then(load, (e) => setError(e.message));
   return <>
-    <h1 className="text-3xl font-semibold">{live.length ? `${people} ${people === 1 ? "person" : "people"} in ${live.length} ${live.length === 1 ? "room" : "rooms"}` : "Nobody is in a room"}</h1>
-    <p className="mt-1 text-dim">{data.users} {data.users === 1 ? "account" : "accounts"} in total. You can see that rooms exist, not what happens inside them.</p>
+    <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line">{[["People in rooms", people], ["Rooms in use", live.length], ["Accounts", data.users]].map(([label, n]) => (
+      <div key={label} className="bg-panel p-4 sm:p-6"><dd className="wide text-4xl sm:text-5xl font-semibold"><NumberFlow value={n} /></dd><dt className="mt-1 text-sm text-dim">{label}</dt></div>))}</dl>
+    <h1 className="mt-10 text-2xl font-semibold">Open rooms</h1>
+    <p className="mt-1 text-dim">You can see that rooms exist, not what happens inside them.</p>
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
-    <div className="mt-6 overflow-x-auto"><table className="w-full text-left">
-      <thead className="text-sm text-dim"><tr>{["Room", "App", "Host", "People", "Opened", ""].map((h) => <th key={h} className="font-medium pb-2 pr-4">{h}</th>)}</tr></thead>
-      <tbody>{data.rooms.map((r) => (
-        <tr key={r.code} className={`border-t border-line ${r.live ? "" : "text-dim"}`}>
-          <td className="py-2.5 pr-4 font-medium max-w-56 truncate">{r.name}</td><td className="pr-4 whitespace-nowrap">{APPS[r.kind]}</td>
-          <td className="pr-4">{r.host}<span className="block text-sm text-dim">{r.email}</span></td>
-          <td className="pr-4 tabular-nums">{r.live ? r.people : "Empty"}</td><td className="pr-4 whitespace-nowrap">{ago(data.now - r.created_at)}</td>
-          <td className="text-right"><button className="btn-quiet !h-9 !px-3 text-sm" onClick={() => close(r)}>Close</button></td>
-        </tr>))}</tbody></table></div>
-    {!data.rooms.length && <p className="py-6 text-dim">No rooms are open.</p>}
+    <ul className="mt-4">{data.rooms.map((r) => (
+      <li key={r.code} className={`grid grid-cols-[1fr_auto] sm:grid-cols-[1.4fr_1fr_6rem_7rem_auto] items-center gap-x-5 border-t border-line py-3.5 ${r.live ? "" : "text-dim"}`}>
+        <div className="min-w-0"><p className="truncate font-medium">{r.name}</p><p className="text-sm text-dim">{APPS[r.kind]}<span className="sm:hidden">, {r.live ? `${r.people} inside` : "empty"}</span></p></div>
+        <div className="min-w-0 max-sm:hidden"><p className="truncate">{r.host}</p><p className="truncate text-sm text-dim">{r.email}</p></div>
+        <p className="tabular-nums max-sm:hidden">{r.live ? <>{r.people} inside</> : "Empty"}</p><p className="text-sm text-dim max-sm:hidden">{ago(data.now - r.created_at)}</p>
+        <button className="btn-quiet !h-10 !px-3.5 text-sm" aria-label={`Close ${r.name}`} onClick={() => setClosing(r)}>Close</button>
+      </li>))}</ul>
+    <Confirm open={Boolean(closing)} onOpenChange={(o) => !o && setClosing(null)} title={`Close “${closing?.name}”?`} action="Close room" onConfirm={async () => { await post(`rooms/${closing.code}/close`); toast.success("Room closed"); load(); }}>Everyone inside is sent out, and the link stops working.</Confirm>
+    {!data.rooms.length && <p className="border-t border-line py-8 text-dim">No rooms are open. They show up here as soon as someone starts one.</p>}
   </>;
 }
 
 function People() {
   const [search, setSearch] = useState("");
-  const { data, error, load, setError } = useLoad(`users?search=${encodeURIComponent(search)}`);
-  const block = (u) => (u.blocked || confirm(`Block ${u.email}? They're signed out, removed from every room, and can't come back until you unblock them.`)) &&
-    post(`users/${u.id}/block`, { blocked: !u.blocked }).then(load, (e) => setError(e.message));
+  const { data, error, load } = useLoad(`users?search=${encodeURIComponent(search)}`), [blocking, setBlocking] = useState(null);
+  const set = async (u, blocked) => { await post(`users/${u.id}/block`, { blocked }); toast.success(blocked ? `${u.name} is blocked` : `${u.name} can sign in again`); load(); };
   return <>
     <input className="field max-w-sm" type="search" aria-label="Find someone" placeholder="Find by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
     <ul className="mt-4">{data?.users.map((u) => (
-      <li key={u.id} className="flex items-center gap-4 py-2.5 border-t border-line">
+      <li key={u.id} className="flex items-center gap-4 py-3 border-t border-line">
+        <Initial name={u.name} className="size-10" />
         <div className="flex-1 min-w-0"><p className="truncate font-medium">{u.name}{u.blocked && <span className="ml-2 text-sm text-bad">Blocked</span>}</p><p className="truncate text-sm text-dim">{u.email}</p></div>
         <p className="hidden sm:block text-sm text-dim">Last signed in {ago(Date.now() / 1000 - u.last_login)}</p>
-        <button className="btn-quiet !h-9 !px-3 text-sm" onClick={() => block(u)}>{u.blocked ? "Unblock" : "Block"}</button>
+        <button className="btn-quiet !h-10 !px-3.5 text-sm" onClick={() => (u.blocked ? set(u, false).catch((e) => toast.error(e.message)) : setBlocking(u))}>{u.blocked ? "Unblock" : "Block"}</button>
       </li>))}</ul>
-    {data && !data.users.length && <p className="py-6 text-dim">{search ? "Nobody matches that." : "No accounts yet."}</p>}
+    {data && !data.users.length && <p className="py-6 text-dim">{search ? "Nobody matches that." : "No accounts yet. People appear here once they sign in."}</p>}
+    <Confirm open={Boolean(blocking)} onOpenChange={(o) => !o && setBlocking(null)} title={`Block ${blocking?.name}?`} action="Block" onConfirm={() => set(blocking, true)}>{blocking?.email} is signed out, removed from every room, and can’t come back until you unblock them.</Confirm>
   </>;
 }
 
 function Site() {
   const { data, error } = useLoad("overview");
-  const [form, setForm] = useState(null), [message, setMessage] = useState("");
+  const [form, setForm] = useState(null), [busy, setBusy] = useState(false);
   useEffect(() => { if (data) setForm(data.site); }, [data]);
   if (!form) return error ? <ErrorText>{error}</ErrorText> : <Spinner />;
-  const change = (patch) => { setForm({ ...form, ...patch }); setMessage(""); };
-  const save = async (e) => { e.preventDefault(); try { setForm(await post("site", form)); setMessage("Saved"); } catch (err) { setMessage(err.message); } };
+  const change = (patch) => { setForm({ ...form, ...patch }); };
+  const save = async (e) => { e.preventDefault(); setBusy(true); try { setForm(await post("site", form)); toast.success("Saved", { description: "Visitors see it from their next page." }); } catch (err) { toast.error(err.message); } setBusy(false); };
   return (
-    <form onSubmit={save} className="max-w-lg space-y-6">
-      <Check label="Scooch" note="People can open new movie rooms" checked={form.movie} onChange={(e) => change({ movie: e.target.checked })} />
-      <Check label="OpenGarage" note="People can open new music rooms" checked={form.music} onChange={(e) => change({ music: e.target.checked })} />
+    <form onSubmit={save} className="max-w-xl rounded-2xl bg-panel p-5 sm:p-7 space-y-6">
+      <Toggle label="Scooch" note="People can open new movie rooms" checked={form.movie} onChange={(movie) => change({ movie })} />
+      <Toggle label="OpenGarage" note="People can open new music rooms" checked={form.music} onChange={(music) => change({ music })} />
       <p className="text-sm text-dim">Switching an app off leaves rooms that are already open alone.</p>
       <label className="block"><span className="block mb-1.5 text-sm font-medium">Notice for everyone</span>
         <input className="field" maxLength={200} placeholder="Down for an hour tonight at 9" value={form.notice} onChange={(e) => change({ notice: e.target.value })} />
         <span className="block mt-1.5 text-sm text-dim">Shown at the top of the start pages. Leave empty for none.</span></label>
-      <div className="flex items-center gap-4"><button className="btn-main">Save</button><span role="status" className="text-sm text-dim">{message}</span></div>
+      <button className="btn-main" disabled={busy}>Save changes</button>
     </form>
   );
 }

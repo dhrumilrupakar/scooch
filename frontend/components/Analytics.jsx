@@ -1,12 +1,12 @@
 "use client";
+import NumberFlow from "@number-flow/react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { ErrorText, Spinner } from "./ui";
+import { ErrorText, Spinner } from "./base";
 
 const SERIES = [["movie", "Scooch", "#6366f1"], ["music", "OpenGarage", "#d97a1c"]];
 const RANGES = [[7, "7 days"], [30, "30 days"], [90, "90 days"]];
 const day = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-const number = (n) => Math.round(n).toLocaleString();
 
 export function Analytics() {
   const [days, setDays] = useState(30), [rows, setRows] = useState(null), [error, setError] = useState("");
@@ -35,12 +35,12 @@ export function Analytics() {
   const { total } = view;
   return <>
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div role="group" aria-label="Time range" className="flex rounded-md bg-white/6 p-1">{RANGES.map(([n, label]) => (
-        <button key={n} aria-pressed={days === n} onClick={() => setDays(n)} className={`rounded px-3 h-9 text-sm font-medium transition-colors ${days === n ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}</div>
+      <div role="group" aria-label="Time range" className="flex rounded-[10px] bg-white/8 p-1">{RANGES.map(([n, label]) => (
+        <button key={n} aria-pressed={days === n} onClick={() => setDays(n)} className={`rounded-[8px] px-3.5 h-10 text-sm font-medium transition-colors ${days === n ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}</div>
       <p className="flex gap-5 text-sm">{SERIES.map(([id, name, color]) => <span key={id} className="flex items-center gap-2"><span className="size-2.5 rounded-[2px]" style={{ background: color }} />{name}</span>)}</p>
     </div>
-    <dl className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-6">{[["Rooms opened", total.room], ["People who joined", total.join], ["New accounts", total.signup], ["Hours of company", total.minutes / 60]].map(([label, n]) => (
-      <div key={label}><dd className="wide text-4xl font-semibold">{number(n)}</dd><dt className="mt-1 text-sm text-dim">{label}</dt></div>))}</dl>
+    <dl className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl bg-line">{[["Rooms opened", total.room], ["People who joined", total.join], ["New accounts", total.signup], ["Hours of company", total.minutes / 60]].map(([label, n]) => (
+      <div key={label} className="bg-panel p-4 sm:p-6"><dd className="wide text-4xl sm:text-5xl font-semibold"><NumberFlow value={Math.round(n)} /></dd><dt className="mt-1 text-sm text-dim">{label}</dt></div>))}</dl>
     {total.room + total.join === 0
       ? <p className="mt-12 text-dim">Nothing to draw yet. Counting started when this page was added.</p>
       : <div className="mt-10 space-y-12">
@@ -60,7 +60,7 @@ function Bars({ title, note, data, names }) {
   return (
     <figure>
       <figcaption className="flex items-baseline gap-4"><h2 className="text-lg font-semibold flex-1">{title}{note && <span className="block text-sm font-normal text-dim" style={{ fontStretch: "100%", letterSpacing: 0 }}>{note}</span>}</h2>
-        <button className="text-sm text-dim hover:text-ink" onClick={() => setTable(!table)}>{table ? "Show chart" : "Show table"}</button></figcaption>
+        <button className="h-10 px-2 text-sm text-dim hover:text-ink" onClick={() => setTable(!table)}>{table ? "Show chart" : "Show table"}</button></figcaption>
       {table ? <div className="mt-3 max-h-72 overflow-y-auto"><table className="w-full text-sm tabular-nums text-left"><thead className="text-dim"><tr><th className="font-medium py-1">When</th>{SERIES.map(([id, n]) => <th key={id} className="font-medium">{n}</th>)}</tr></thead>
         <tbody>{names.map((n, i) => <tr key={n} className="border-t border-line"><td className="py-1">{n}</td><td>{data.movie[i]}</td><td>{data.music[i]}</td></tr>)}</tbody></table></div>
       : <div className="relative mt-4 h-52 pl-9 pb-6" onPointerLeave={() => setAt(null)}>
