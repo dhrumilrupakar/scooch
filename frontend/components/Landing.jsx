@@ -13,7 +13,7 @@ import { ErrorText, Field, Glow, Icon, Logo } from "./base";
 import { Light } from "./Light";
 
 export default function Landing() {
-  const router = useRouter(), { user } = useAccount();
+  const router = useRouter(), { user, site } = useAccount(), seats = site?.seats ?? 8;
   const video = useRef(null), picker = useRef(null), nameField = useRef(null);
   const [hosting, setHosting] = useState(true);
   const [file, setFile] = useState(null);
@@ -52,7 +52,7 @@ export default function Landing() {
     try {
       const who = form.display_name.trim();
       const title = form.name.trim() || `${who}'s room`.slice(0, 60);
-      const seat = await api("/rooms", { method: "POST", body: { display_name: who, name: title, password: form.password || null, max_viewers: Number(form.max_viewers) } });
+      const seat = await api("/rooms", { method: "POST", body: { display_name: who, name: title, password: form.password || null, max_viewers: Math.min(seats, Number(form.max_viewers)) } });
       saveName(who); saveSeat(seat);
       handOver(file && [file]);
       router.push(`/r/${seat.code}`);
@@ -106,7 +106,7 @@ export default function Landing() {
               <Field inputRef={nameField} label="Your name" required maxLength={32} autoComplete="nickname" {...bind("display_name")} />
               <Field label="Room name" hint="optional" maxLength={60} placeholder="Friday film night" {...bind("name")} />
               <Field label="Password" hint="optional" type="password" maxLength={128} autoComplete="new-password" {...bind("password")} />
-              <Seating value={form.max_viewers} onPick={(max_viewers) => setForm({ ...form, max_viewers })} />
+              <Seating most={seats} value={Math.min(seats, form.max_viewers)} onPick={(max_viewers) => setForm({ ...form, max_viewers })} />
               <button className="btn-main w-full !h-12" disabled={busy}>{busy ? "Opening…" : "Open the room"}</button>
               {error ? <ErrorText>{error}</ErrorText> : <p className="text-sm text-dim text-pretty">{file ? "You’ll get a link to send to your friends." : "You can also open the room first and choose a film inside."}</p>}
             </div>
@@ -118,13 +118,13 @@ export default function Landing() {
 }
 
 // Pick how many friends fit by pointing at the last seat.
-function Seating({ value, onPick }) {
+function Seating({ most, value, onPick }) {
   const [over, setOver] = useState(0), shown = over || value;
   return (
     <div>
       <p id="seats" className="mb-2 text-sm font-medium">Seats for friends <span className="font-normal text-dim"><NumberFlow value={shown} /></span></p>
       <div role="group" aria-labelledby="seats" className="grid grid-cols-8 -mx-1" onPointerLeave={() => setOver(0)}>
-        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <button type="button" key={n} aria-pressed={value === n} aria-label={`${n} ${n === 1 ? "seat" : "seats"}`} onPointerEnter={(e) => e.pointerType === "mouse" && setOver(n)} onClick={() => onPick(n)}
+        {[1, 2, 3, 4, 5, 6, 7, 8].slice(0, most).map((n) => <button type="button" key={n} aria-pressed={value === n} aria-label={`${n} ${n === 1 ? "seat" : "seats"}`} onPointerEnter={(e) => e.pointerType === "mouse" && setOver(n)} onClick={() => onPick(n)}
           className={`grid place-items-center h-11 rounded-[8px] transition-colors duration-150 ${n <= shown ? "text-ink/85" : "text-white/20"}`}><Icon name="seat" size={28} /></button>)}
       </div>
     </div>

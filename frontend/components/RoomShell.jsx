@@ -108,6 +108,8 @@ function useToasts(session, state, panel, setPanel) {
       else toast(m.name, { description: m.text, action: { label: "Reply", onClick: () => setPanel("chat") } });
     }
   }, [state.chat, panel, session, setPanel]);
+  const word = state.word;
+  useEffect(() => { if (word) toast(word.text, { id: word.id, description: "From the people who run the site", duration: 30_000 }); }, [word]);
   const problem = state.faces.error || state.notice;
   useEffect(() => {
     if (!problem) return;

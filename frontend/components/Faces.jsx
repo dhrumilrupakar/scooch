@@ -15,6 +15,7 @@ export function useFullScreen() {
 }
 
 export function FaceButtons({ session, faces, dock }) {
+  if (!session.state.can.cameras) return null;
   return ["mic", "cam"].map((what) => {
     const [name, on, off] = LABELS[what], active = faces[what];
     const label = `Turn ${active ? "off" : "on"} ${name}`;

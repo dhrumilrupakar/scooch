@@ -22,8 +22,9 @@ from pydantic import BaseModel, Field, StringConstraints
 
 import admin
 import auth
-from auth import SignedIn, read_site
-from db import NotConfigured, Tx, database_url, db
+from auth import SignedIn, is_admin
+from db import NotConfigured, Tx, database_url, db, note
+from rules import read_rules
 
 log = logging.getLogger("scooch")
 # The list of every address is handy while developing and nobody's business on the live site.
@@ -35,7 +36,6 @@ app.include_router(admin.router)
 
 CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/i/l
 CODE_LENGTH = 8
-ROOM_TTL = 12 * 3600        # a room closes this long after its host was last there
 VIEWER_ACTIVE = 60          # seconds since last check-in to count as present
 HOST_ACTIVE = 15
 SIGNAL_TTL = 120
@@ -70,6 +70,19 @@ class Poll(BaseModel):
 
 class Settings(BaseModel):
     locked: bool
+
+
+class Report(BaseModel):
+    """Something that happened, for the totals. Browsers send the kind of thing and nothing about what or who."""
+    event: Literal["connected-fast", "connected-okay", "connected-slow", "connected-never", "dropped", "camera", "mic",
+                   "film", "film-format", "subtitles", "song-file", "song-youtube", "song-failed"]
+
+
+class Refused(HTTPException):
+    """A join that was turned away, counted by reason once the transaction is over."""
+    def __init__(self, status: int, text: str, why: str):
+        super().__init__(status, text)
+        self.why = why
 
 
 class Kick(BaseModel):
@@ -133,10 +146,13 @@ def add_person(tx: Tx, code: str, name: str, role: str, user: dict | None) -> tu
 
 
 def delete_room(tx: Tx, code: str) -> None:
-    room = tx.one("""SELECT r.kind, r.created_at, p.last_seen FROM wp_rooms r JOIN wp_people p ON p.id = r.host_id
+    room = tx.one("""SELECT r.kind, r.created_at, r.peak, p.last_seen FROM wp_rooms r JOIN wp_people p ON p.id = r.host_id
                      WHERE r.code = ?""", code)
     if room:
-        tx.count("minutes", room["kind"], max(0, room["last_seen"] - room["created_at"]) / 60)
+        minutes = max(0, room["last_seen"] - room["created_at"]) / 60
+        tx.count("minutes", room["kind"], minutes)
+        tx.count("length", next(f"{room['kind']}:{name}" for most, name in ((10, "0"), (30, "10"), (90, "30"), (9e9, "90")) if minutes < most))
+        tx.count("size", next(f"{room['kind']}:{name}" for most, name in ((1, "1"), (2, "2"), (4, "3"), (99, "5")) if room["peak"] <= most))
     for table in ("wp_signals", "wp_people"):
         tx.run(f"DELETE FROM {table} WHERE room_code = ?", code)
     tx.run("DELETE FROM wp_rooms WHERE code = ?", code)
@@ -171,6 +187,7 @@ def not_configured(_: Request, __: NotConfigured):
 @app.exception_handler(Exception)
 def unexpected(_: Request, exc: Exception):
     log.error("Unhandled error", exc_info=exc)
+    note("error", getattr(_.scope.get("route"), "path", "elsewhere")[:80])
     return JSONResponse({"detail": "The server had a problem. Try again in a moment."}, 500)
 
 
@@ -200,8 +217,16 @@ def create_room(body: CreateRoom, request: Request, user: SignedIn):
     now = time.time()
     password = hash_password(body.password) if body.password else None
     with db.tx() as tx:
-        if not read_site(tx)[body.kind]:
+        rules = read_rules(tx)
+        if not getattr(rules, body.kind):
             raise HTTPException(503, f"{'Scooch' if body.kind == 'movie' else 'OpenGarage'} is switched off for now. Try again later.")
+        if user and not is_admin(user):
+            if rules.hosts == "admins":
+                raise HTTPException(403, "Only the people who run the site can open rooms right now. You can still join one.")
+            mine = tx.one("""SELECT COUNT(*) AS n FROM wp_rooms r JOIN wp_people h ON h.id = r.host_id
+                             WHERE h.user_id = ? AND h.last_seen > ?""", user["id"], now - VIEWER_ACTIVE)["n"]
+            if mine >= rules.rooms_each:
+                raise HTTPException(409, f"You already have {mine} {'room' if mine == 1 else 'rooms'} open. Close one first.")
         for old in tx.all("SELECT code FROM wp_rooms WHERE expires_at < ? LIMIT 50", now):
             delete_room(tx, old["code"])
         tx.run("DELETE FROM wp_limits WHERE window_start < ?", now - 3600)
@@ -209,9 +234,14 @@ def create_room(body: CreateRoom, request: Request, user: SignedIn):
         host_id, token = add_person(tx, code, body.display_name, "host", user)
         tx.run("""INSERT INTO wp_rooms (code, name, password_hash, max_viewers, locked, host_id, created_at, expires_at, kind)
                   VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)""",
-               code, body.name, password, body.max_viewers, host_id, now, now + ROOM_TTL, body.kind)
+               code, body.name, password, min(body.max_viewers, rules.seats), host_id, now, now + rules.hours * 3600, body.kind)
         tx.count("room", body.kind)
+        count_crowd(tx, now)
     return {"code": code, "id": host_id, "token": token, "role": "host", "name": body.display_name, "kind": body.kind}
+
+
+def count_crowd(tx: Tx, now: float) -> None:
+    tx.peak("peak", tx.one("SELECT COUNT(*) AS n FROM wp_people WHERE last_seen > ?", now - VIEWER_ACTIVE)["n"])
 
 
 @app.get("/api/rooms/{code}")
@@ -227,21 +257,34 @@ def room_info(code: str):
 @app.post("/api/rooms/{code}/join", status_code=201)
 def join_room(code: str, body: JoinRoom, request: Request, user: SignedIn):
     limit(f"join:{client_ip(request)}", 40, 600)
+    try:
+        return enter_room(code, body, user)
+    except Refused as refusal:
+        note("refused", refusal.why)
+        raise
+
+
+def enter_room(code: str, body: JoinRoom, user: dict | None) -> dict:
     with db.tx() as tx:
         room = live_room(tx, code)
     if room["password_hash"] and not check_password(body.password or "", room["password_hash"]):
-        raise HTTPException(403, "That password isn't right.")
+        raise Refused(403, "That password isn't right.", "password")
     with db.tx() as tx:
         room = live_room(tx, code, lock=True)
         if room["locked"]:
-            raise HTTPException(403, "The host has locked this room.")
+            raise Refused(403, "The host has locked this room.", "locked")
         active = tx.one("""SELECT COUNT(*) AS n FROM wp_people
                            WHERE room_code = ? AND role = 'viewer' AND last_seen > ?""",
                         room["code"], time.time() - VIEWER_ACTIVE)["n"]
         if active >= room["max_viewers"]:
-            raise HTTPException(409, "This room is full.")
+            raise Refused(409, "This room is full.", "full")
         person_id, token = add_person(tx, room["code"], body.display_name, "viewer", user)
         tx.count("join", room["kind"])
+        if active == 0 and room["peak"] == 1:
+            tx.count("shared", room["kind"])  # the first guest this room has had
+        if active + 2 > room["peak"]:
+            tx.run("UPDATE wp_rooms SET peak = ? WHERE code = ?", active + 2, room["code"])
+        count_crowd(tx, time.time())
     return {"code": room["code"], "id": person_id, "token": token, "role": "viewer", "name": body.display_name,
             "kind": room["kind"]}
 
@@ -332,8 +375,10 @@ def poll(code: str, body: Poll, token: Token):
     with db.tx() as tx:
         room, me = member(tx, code, token)
         tx.run("UPDATE wp_people SET last_seen = ? WHERE id = ?", now, me["id"])
-        if me["role"] == "host" and room["expires_at"] < now + ROOM_TTL - 600:
-            tx.run("UPDATE wp_rooms SET expires_at = ? WHERE code = ?", now + ROOM_TTL, room["code"])
+        rules = read_rules(tx)
+        lasts = now + rules.hours * 3600
+        if me["role"] == "host" and abs(room["expires_at"] - lasts) > 600:
+            tx.run("UPDATE wp_rooms SET expires_at = ? WHERE code = ?", lasts, room["code"])
         for signal_id in body.ack:
             tx.run("DELETE FROM wp_signals WHERE id = ? AND to_id = ?", signal_id, me["id"])
         tx.run("DELETE FROM wp_signals WHERE to_id = ? AND created_at < ?", me["id"], now - SIGNAL_TTL)
@@ -348,7 +393,20 @@ def poll(code: str, body: Poll, token: Token):
         "people": [{k: p[k] for k in ("id", "name", "role")} for p in people
                    if p["role"] == "host" or now - p["last_seen"] < VIEWER_ACTIVE],
         "signals": signals,
+        "can": {"cameras": rules.cameras, "youtube": rules.youtube},
+        "message": json.loads(room["message"]) if room["message"] else None,  # from the people who run the site
+        **({"ids": [p["id"] for p in people]} if me["role"] == "host" else {}),  # anyone missing has been removed
     }
+
+
+@app.post("/api/rooms/{code}/report", status_code=202)
+def report(code: str, body: Report, token: Token):
+    with db.tx() as tx:
+        room, me = member(tx, code, token)
+    limit(f"report:{me['id']}", 60, 600)
+    with db.tx() as tx:
+        tx.count("report", f"{room['kind']}:{body.event}")
+    return {"ok": True}
 
 
 @app.post("/api/rooms/{code}/settings")

@@ -52,9 +52,11 @@ export class JamHost extends HubSession {
     switch (wish.do) {
       case "add": {
         const added = cleanSong(wish.song);
+        if (added?.kind === "youtube" && !this.state.can.youtube) return;
         if (!added || queue.some((s) => s.id === added.id) || now?.song.id === added.id) return;
         if (queue.length >= MAX_QUEUE || (!mine && queue.filter((s) => s.by === by).length >= PER_PERSON)) return;
         this.update({ queue: [...queue, { ...added, by, byName: this.nameOf(by), votes: [], ready: added.kind === "youtube" || this.music.here.has(added.id) }] });
+        this.report(added.kind === "youtube" ? "song-youtube" : "song-file", true);
         if (!this.state.jam.now) this.next();
         return;
       }
@@ -109,10 +111,10 @@ export class JamHost extends HubSession {
       if (this.music.tube.playing || wallClock() - now.at > 6000) this.update({ now: { ...now, waiting: false, playing: true, at: wallClock(), pos: this.music.tube.position ?? 0 } });
       return;
     }
-    if (entry?.failed) { this.announce(`“${song.title}” can't be played in the host's browser`); return this.next(); }
+    if (entry?.failed) { this.report("song-failed", true); this.announce(`“${song.title}” can't be played in the host's browser`); return this.next(); }
     if (entry?.buffer) return this.update({ now: { ...now, song: { ...song, seconds: entry.buffer.duration }, waiting: false, playing: true, pos: 0, at: wallClock() + 700 } });
     if (this.music.here.has(song.id)) { now.at = wallClock(); return; } // only the browser's sound lock is in the way
-    if (wallClock() - now.at > WAIT_FOR_SONG) { this.announce(`“${song.title}” never arrived from ${song.byName}`); this.next(); }
+    if (wallClock() - now.at > WAIT_FOR_SONG) { this.report("song-failed", true); this.announce(`“${song.title}” never arrived from ${song.byName}`); this.next(); }
   }
 
   onTubeEnded(video) { if (this.state.jam.now?.song.video === video && !this.state.jam.now.waiting) this.next(); }
@@ -120,6 +122,7 @@ export class JamHost extends HubSession {
     const { now } = this.state.jam;
     if (why === "load") return this.set({ notice: "YouTube didn't load. An ad blocker or your network may be stopping it." });
     if (now?.song.video !== video) return;
+    this.report("song-failed", true);
     this.announce(why === "refused" ? `“${now.song.title}” isn't allowed on other websites` : `“${now.song.title}” can't be played`);
     this.next();
   }

@@ -49,7 +49,7 @@ export class HostSession extends HubSession {
     if (id) this.chooseSubtitles(id);
     else this.set({ problem: { text: `No subtitles found in “${file.name}”. Choose an .srt, .vtt or .ass file.` } });
   }
-  chooseSubtitles(id) { this.captions.choose(id); this.broadcast(this.tracksMessage()); }
+  chooseSubtitles(id) { if (id != null) this.report("subtitles"); this.captions.choose(id); this.broadcast(this.tracksMessage()); }
   tracksMessage() { return { t: "tracks", film: this.url ?? null, tracks: this.words?.tracks ?? [], suggested: this.state.captions.choice }; }
   sendCues(peer, id, cues, done, fresh) {
     for (let i = 0; i === 0 || i < cues.length; i += 150)
@@ -101,6 +101,7 @@ export class HostSession extends HubSession {
     if (saved && saved.name === state.file.name && saved.size === state.file.size && saved.time < v.duration - 15)
       v.currentTime = saved.time;
     this.set({ resume: null });
+    this.report("film", true);
     this.peers.forEach((peer) => applyQuality(peer.senders.video, this.state.quality, v));
     this.updatePlayback();
     v.play().catch(() => {}); // if the browser wants a click first, the play button is right there
@@ -109,6 +110,7 @@ export class HostSession extends HubSession {
   onMediaError() {
     if (!this.state.file) return;
     const { name } = this.state.file;
+    this.report("film-format", true);
     this.useTracks({ video: null });
     this.set({
       file: null,
@@ -129,7 +131,8 @@ export class HostSession extends HubSession {
     const { known, tracks, current } = this.sound;
     const silent = known ? tracks.length > 0 && !current : v.webkitAudioDecodedByteCount === 0;
     const blind = !v.videoWidth && /\.(mp4|m4v|mkv|mov|webm)$/i.test(this.state.file.name);
-    if (silent || blind)
+    if (silent || blind) {
+      this.report("film-format", true);
       this.set({
         problem: {
           text: blind
@@ -138,6 +141,7 @@ export class HostSession extends HubSession {
           command: convertCommand(this.state.file.name, { video: blind }),
         },
       });
+    }
   }
 
   useTracks(changes) {

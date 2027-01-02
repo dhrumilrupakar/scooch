@@ -21,7 +21,8 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from db import Tx, db
+from db import Tx, db, note
+from rules import listed, read_rules, shown
 
 log = logging.getLogger("scooch")
 router = APIRouter(prefix="/api/auth")
@@ -94,13 +95,33 @@ def find_user(tx: Tx, token: str | None) -> dict | None:
     if not token:
         return None
     now = time.time()
-    user = tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked, s.token_hash, s.expires_at, s.created_at, s.last_seen
+    user = tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked, u.blocked_until,
+                            u.created_at AS joined, u.last_seen AS seen, s.token_hash, s.expires_at, s.created_at, s.last_seen
                      FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
                      WHERE s.token_hash = ? AND s.expires_at > ?""", sha(token), now)
+    if user:
+        user["blocked"] = still_blocked(user)
     if user and now - (user["last_seen"] or 0) > TOUCH_MINUTES * 60:
+        count_visit(tx, user["id"], user["joined"], user["seen"])
         tx.run("UPDATE wp_sessions SET last_seen = ?, expires_at = ? WHERE token_hash = ?", now,
                min(now + SESSION_DAYS * 86400, began(user) + SESSION_MAX_DAYS * 86400), user["token_hash"])
     return user
+
+
+def still_blocked(user: dict) -> bool:
+    return bool(user["blocked"]) and not (user["blocked_until"] and user["blocked_until"] < time.time())
+
+
+def count_visit(tx: Tx, user_id: str, joined: float, seen: float | None) -> None:
+    """Adds one to today's visitors and to how many of a week's newcomers are still around, each at most once.
+    Only the totals are kept: the account itself just remembers when it was last here."""
+    now = time.time()
+    day, week = (lambda t: int(t // 86400)), (lambda t: int((t // 86400 + 3) // 7))  # days since 1970; weeks start on Monday
+    if seen is None or day(seen) != day(now):
+        tx.count("active", "new" if day(joined) == day(now) else "back")
+    if (seen is None or week(seen) != week(now)) and week(now) - week(joined) <= 8:
+        tx.count("kept", f"{time.strftime('%Y-%m-%d', time.gmtime((week(joined) * 7 - 3) * 86400))}+{week(now) - week(joined)}")
+    tx.run("UPDATE wp_users SET last_seen = ? WHERE id = ?", now, user_id)
 
 
 def began(session: dict) -> float:
@@ -130,10 +151,21 @@ def signed_in(scooch_session: Annotated[str | None, Cookie()] = None) -> dict | 
     return user
 
 
+def admins() -> set[str]:
+    return {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+
 def is_admin(user: dict | None) -> bool:
     """Admins are named in the site's own settings. Both providers vouch for the address they sign in."""
-    allowed = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
-    return bool(user) and not user["blocked"] and user["email"] in allowed
+    return bool(user) and not user["blocked"] and user["email"] in admins()
+
+
+def entry_problem(rules, email: str, known: dict | None) -> str | None:
+    if (known and still_blocked(known)) or listed(email, rules.refused):
+        return "blocked"
+    if not known and (rules.signups == "closed" or rules.signups == "list" and not listed(email, rules.guests)):
+        return "closed"
+    return None
 
 
 def signed_in_lately(user: dict) -> bool:
@@ -155,17 +187,11 @@ def me(scooch_session: Annotated[str | None, Cookie()] = None):
     providers = [{"id": p, "label": PROVIDERS[p]["label"]} for p in enabled()]
     with db.tx() as tx:
         user = find_user(tx, scooch_session) if providers else None
-        site = read_site(tx)
+        site = shown(read_rules(tx))
     return {"required": bool(providers), "providers": providers, "site": site,
             "youtube": os.getenv("YOUTUBE_CLIENT_ID", "").strip() or None,  # public by design; there is no secret to it
             "user": user and {**{k: user[k] for k in ("name", "email", "provider")}, "admin": is_admin(user),
                               **({"lately": signed_in_lately(user)} if is_admin(user) else {})}}
-
-
-def read_site(tx: Tx) -> dict:
-    """What an admin has switched: each app on or off, and a notice for everyone."""
-    saved = {r["key"]: r["value"] for r in tx.all("SELECT key, value FROM wp_site")}
-    return {"movie": saved.get("movie") != "off", "music": saved.get("music") != "off", "notice": saved.get("notice", "")}
 
 
 @router.get("/{provider}/start")
@@ -197,32 +223,36 @@ def callback(provider: str, code: str = "", state: str = "", error: str = "",
         attempt = json.loads(unb64(scooch_login or ""))
         assert attempt["provider"] == provider and hmac.compare_digest(attempt["state"], state)
     except Exception:
-        return back("/", "expired")
+        return refuse("/", "expired")
     path = safe_path(attempt["next"])
     if error or not code or not keys(provider):
-        return back(path, "cancelled" if error == "access_denied" else "failed")
+        return refuse(path, "cancelled" if error == "access_denied" else "failed")
     try:
         claims = read_id_token(exchange(provider, code, attempt["verifier"]), provider, attempt["nonce"])
     except Exception as exc:
         log.error("Sign-in with %s failed: %s", provider, exc)
-        return back(path, "failed")
+        return refuse(path, "failed")
     email = claims["email"]
     if str(claims.get("email_verified", "true" if provider == "yahoo" else "")).lower() != "true" \
             or not PROVIDERS[provider]["accepts"](claims):
-        return back(path, "email")
+        return refuse(path, "email")
     name = " ".join(str(claims.get("given_name") or claims.get("name") or email.split("@")[0]).split())[:32]
     token, now = secrets.token_urlsafe(32), time.time()
     with db.tx() as tx:
-        known = tx.one("SELECT blocked FROM wp_users WHERE provider = ? AND subject = ?", provider, str(claims["sub"]))
-        if known and known["blocked"]:
-            return back(path, "blocked")
+        known = tx.one("SELECT blocked, blocked_until, created_at, last_seen FROM wp_users WHERE provider = ? AND subject = ?", provider, str(claims["sub"]))
+        problem = None if email in admins() else entry_problem(read_rules(tx), email, known)
+    if problem:
+        return refuse(path, problem)
+    with db.tx() as tx:
         if not known:
             tx.count("signup")
+        tx.count("device", device(user_agent))
         user = tx.one("""INSERT INTO wp_users (id, provider, subject, email, name, created_at, last_login)
                          VALUES (?, ?, ?, ?, ?, ?, ?)
                          ON CONFLICT (provider, subject) DO UPDATE SET
                            email = excluded.email, name = excluded.name, last_login = excluded.last_login
                          RETURNING id""", uuid.uuid4().hex, provider, str(claims["sub"]), email, name, now, now)
+        count_visit(tx, user["id"], known["created_at"] if known else now, known and known["last_seen"])
         # A new key for every sign-in: whatever this browser carried before stops working.
         tx.run("DELETE FROM wp_sessions WHERE expires_at < ? OR token_hash = ?", now, sha(scooch_session or ""))
         tx.run("INSERT INTO wp_sessions (token_hash, user_id, expires_at, created_at, last_seen, device) VALUES (?, ?, ?, ?, ?, ?)",
@@ -285,10 +315,17 @@ def end_session(name: str, user: SignedIn):
 def delete_account(user: SignedIn):
     if user:  # a blocked account can't get here, so deleting it is no way around the block
         with db.tx() as tx:
-            tx.run("UPDATE wp_people SET user_id = NULL WHERE user_id = ?", user["id"])
-            tx.run("DELETE FROM wp_sessions WHERE user_id = ?", user["id"])
-            tx.run("DELETE FROM wp_users WHERE id = ?", user["id"])
+            forget(tx, user["id"], user["email"])
     return signed_out()
+
+
+def forget(tx: Tx, user_id: str, email: str) -> None:
+    """Everything that points at a person, in one place."""
+    tx.run("UPDATE wp_people SET user_id = NULL WHERE user_id = ?", user_id)
+    tx.run("DELETE FROM wp_sessions WHERE user_id = ?", user_id)
+    tx.run("DELETE FROM wp_site WHERE key = ?", f"view:{user_id}")
+    tx.run("UPDATE wp_log SET target = 'a deleted account' WHERE target = ?", email)
+    tx.run("DELETE FROM wp_users WHERE id = ?", user_id)
 
 
 def signed_out() -> JSONResponse:
@@ -302,6 +339,11 @@ def signed_out() -> JSONResponse:
 def safe_path(path: str) -> str:
     """Only places on this site: '//evil.com' and '/\\evil.com' are addresses elsewhere."""
     return path if re.fullmatch(r"/(?:[a-z0-9][A-Za-z0-9/_-]*)?", path or "") and "//" not in path else "/"
+
+
+def refuse(path: str, problem: str) -> RedirectResponse:
+    note("refused", f"signin-{problem}")
+    return back(path, problem)
 
 
 def back(path: str, problem: str | None = None) -> RedirectResponse:

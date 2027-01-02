@@ -47,7 +47,7 @@ export class ViewerSession extends GuestSession {
 
   control(action, value) { sendJson(this.channel, { t: "control", action, value }); }
 
-  chooseSubtitles(id) { this.captions.choose(id); }
+  chooseSubtitles(id) { if (id != null) this.report("subtitles"); this.captions.choose(id); }
 
   // The picture arrives a moment after the host's messages do, so look back by that much.
   position() {

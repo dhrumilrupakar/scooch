@@ -55,7 +55,14 @@ Without this the site is open to anyone with the address. Login uses Google and 
 2. **Yahoo (optional):** create an app at developer.yahoo.com with the OpenID Connect permissions *Email* and *Profile*, and the redirect address `https://YOUR-SITE/api/auth/yahoo/callback`.
 3. In Vercel, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and the `YAHOO_` pair), then redeploy.
 
-Set `ADMIN_EMAILS` to your own address to open `/admin`: open rooms, accounts, switching an app off, a notice for everyone, and analytics. Admins can close rooms and block accounts. They can't see or hear what happens in a room. Everyone else gets the ordinary "not found" page at that address, and the admin side asks for a fresh sign-in every 12 hours.
+Set `ADMIN_EMAILS` to your own address to open `/admin`:
+
+- **Overview:** what stands out, in sentences, and charts you can add, remove, widen and reorder. The sentences come from fixed rules in `lib/insights.js`, not from an AI service.
+- **Rooms and People:** message, lock or close rooms, remove someone, sign out, block for a while or for good.
+- **Controls:** who may sign up, who may open rooms, seats, limits, cameras, YouTube, and a notice with an end time.
+- **System:** database speed and size, what is set up, and a log of everything admins did.
+
+Admins see who is in a room, but can't see or hear what happens in it. Everyone else gets the ordinary "not found" page at that address, and the admin side asks for a fresh sign-in every 12 hours.
 
 Once login is on, strangers see a front page that explains the site, and everything else asks them to sign in first.
 

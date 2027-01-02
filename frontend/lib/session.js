@@ -6,7 +6,7 @@ export class Session {
   constructor(seat, initial) {
     this.seat = seat;
     this.state = {
-      room: null, people: [], chat: [], reactions: [], serverOk: true, ended: null, ...initial,
+      room: null, people: [], chat: [], reactions: [], serverOk: true, ended: null, can: { cameras: true, youtube: true }, word: null, ...initial,
     };
     this.listeners = new Set();
     this.seen = new Set();
@@ -31,6 +31,21 @@ export class Session {
   path(suffix) { return `/rooms/${this.seat.code}/${suffix}`; }
   call(suffix, body, options) {
     return api(this.path(suffix), { method: "POST", body: body ?? {}, token: this.seat.token, ...options });
+  }
+
+  // Tells the site's totals that a kind of thing happened. Never what was played or who did it.
+  report(event, each = false) {
+    this.reported ??= new Set();
+    if (this.reported.has(event) && !each) return;
+    this.reported.add(event);
+    this.call("report", { event }, { keepalive: true }).catch(() => {});
+  }
+
+  // What the people who run the site allow, and anything they have written to this room.
+  heed({ can, message }) {
+    if (can && JSON.stringify(can) !== JSON.stringify(this.state.can)) this.set({ can });
+    if (can?.cameras === false) for (const what of ["cam", "mic"]) if (this.faces?.state[what]) this.faces.turnOff(what);
+    if (message && message.id !== this.state.word?.id) this.set({ word: message });
   }
 
   start() {
@@ -69,6 +84,7 @@ export class Session {
       this.acks = this.acks.slice(ack.length);
       this.failures = 0;
       this.set({ serverOk: true, room: data.room });
+      this.heed(data);
       const fresh = data.signals.filter((s) => !this.seen.has(s.id));
       for (const s of fresh) { this.seen.add(s.id); this.acks.push(s.id); }
       this.onPoll(data, fresh.map((s) => ({ from: s.from_id, kind: s.kind, data: JSON.parse(s.data) })));

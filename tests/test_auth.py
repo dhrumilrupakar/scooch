@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 import auth
 import main
 
+SITE = {"movie": True, "music": True, "notice": "", "tone": "news", "seats": 8, "hosts": "everyone", "cameras": True, "youtube": True}
 CLAIMS = {"sub": "1", "email": "Maya@gmail.com", "email_verified": True, "given_name": "Maya"}
 
 
@@ -26,7 +27,7 @@ def web(monkeypatch):
     for p in ("GOOGLE", "YAHOO"):
         monkeypatch.setenv(f"{p}_CLIENT_ID", f"id-{p.lower()}"); monkeypatch.setenv(f"{p}_CLIENT_SECRET", "s")
     with main.db.tx() as tx:
-        for t in ("wp_limits", "wp_users", "wp_sessions", "wp_stats", "wp_site"):
+        for t in ("wp_limits", "wp_users", "wp_sessions", "wp_stats", "wp_site", "wp_log"):
             tx.run(f"DELETE FROM {t}")
     yield TestClient(main.app, follow_redirects=False, base_url="http://localhost:3000")
     with main.db.tx() as tx:
@@ -44,7 +45,7 @@ def sign_in(web, monkeypatch, provider="google", next="/music", tamper=None, **c
 
 def test_site_is_open_until_keys_are_set():
     web = TestClient(main.app)
-    assert web.get("/api/auth/me").json() == {"required": False, "providers": [], "user": None, "youtube": None, "site": {"movie": True, "music": True, "notice": ""}}
+    assert web.get("/api/auth/me").json() == {"required": False, "providers": [], "user": None, "youtube": None, "site": SITE}
     assert web.get("/api/auth/google/start").status_code == 404
 
 
@@ -122,7 +123,7 @@ def another(monkeypatch, **claims):
 
 def test_admin_pages_are_only_for_admins(web, monkeypatch):
     monkeypatch.setenv("ADMIN_EMAILS", "maya@gmail.com, other@gmail.com")
-    paths = [("GET", "overview"), ("GET", "stats"), ("GET", "users"), ("POST", "site"), ("POST", "rooms/x/close"), ("POST", "users/x/block"), ("POST", "users/x/signout")]
+    paths = [("GET", "overview"), ("GET", "stats"), ("GET", "users"), ("POST", "site"), ("POST", "rooms/x/close"), ("POST", "users/x/block"), ("POST", "users/x/signout"), ("GET", "health"), ("GET", "log"), ("GET", "users/x"), ("GET", "rooms/x"), ("POST", "users/x/delete"), ("POST", "rooms/x/lock"), ("POST", "rooms/x/remove"), ("POST", "rooms/x/message"), ("POST", "message"), ("POST", "close"), ("GET", "view"), ("POST", "view")]
     ben = another(monkeypatch, sub="2", email="ben@gmail.com")
     for method, path in paths:
         assert ben.request(method, f"/api/admin/{path}", json={"movie": False, "music": False, "blocked": True}).status_code == 404, path
@@ -145,7 +146,7 @@ def test_what_an_admin_can_do(web, monkeypatch):
 
     web.post("/api/admin/site", json={"movie": True, "music": False, "notice": " Back  at 9 "})
     assert room(ben, "music").status_code == 503 and room(ben, "movie").status_code == 201
-    assert ben.get("/api/auth/me").json()["site"] == {"movie": True, "music": False, "notice": "Back at 9"}
+    assert ben.get("/api/auth/me").json()["site"] == {**SITE, "music": False, "notice": "Back at 9"}
 
     found = web.get("/api/admin/users", params={"search": "BEN@"}).json()["users"]
     assert [u["name"] for u in found] == ["Ben"] and web.get("/api/admin/users", params={"search": "%"}).json()["users"] == []
@@ -251,3 +252,127 @@ def test_admins_can_sign_someone_out(web, monkeypatch):
     assert not ben.get("/api/auth/me").json()["user"] and not again.get("/api/auth/me").json()["user"]
     assert web.get("/api/admin/overview").status_code == 200  # the admin stays where they are
     assert sign_in(ben, monkeypatch, sub="2", email="ben@gmail.com").headers["location"].endswith("/music")  # signed out, not blocked
+
+
+def totals(web, event):
+    found = {}
+    for r in web.get("/api/admin/stats").json()["rows"]:
+        if r["event"] == event: found[r["kind"]] = found.get(r["kind"], 0) + r["n"]
+    return found
+
+
+@pytest.fixture
+def boss(web, monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "maya@gmail.com")
+    with main.db.tx() as tx:
+        for t in ("wp_rooms", "wp_people"): tx.run(f"DELETE FROM {t}")
+    sign_in(web, monkeypatch)
+    return web
+
+
+def rules(boss, **change):
+    now = boss.get("/api/admin/overview").json()["rules"]
+    return boss.post("/api/admin/site", json={**now, **change})
+
+
+def open_room(who, **kw):
+    return who.post("/api/rooms", json={"name": "R", "display_name": "x", **kw})
+
+
+def test_who_may_sign_up(boss, monkeypatch):
+    ben = another(monkeypatch, sub="2", email="ben@gmail.com")
+    rules(boss, signups="closed")
+    new = TestClient(main.app, follow_redirects=False, base_url="http://localhost:3000")
+    assert sign_in(new, monkeypatch, sub="3", email="cy@gmail.com").headers["location"].endswith("signin=closed")
+    assert sign_in(ben, monkeypatch, sub="2", email="ben@gmail.com").headers["location"].endswith("/music")  # has an account already
+    rules(boss, signups="list", guests=["CY@gmail.com ", "@school.ca"])
+    assert sign_in(new, monkeypatch, sub="3", email="cy@gmail.com").headers["location"].endswith("/music")
+    assert sign_in(new, monkeypatch, sub="4", email="di@school.ca", hd="school.ca").headers["location"].endswith("/music")
+    assert sign_in(new, monkeypatch, sub="5", email="ed@gmail.com").headers["location"].endswith("signin=closed")
+    rules(boss, signups="open", refused=["gmail.com"])
+    assert sign_in(ben, monkeypatch, sub="2", email="ben@gmail.com").headers["location"].endswith("signin=blocked")
+    assert sign_in(boss, monkeypatch).headers["location"].endswith("/music")  # admins can't shut themselves out
+    assert rules(boss, guests=["not an address"]).status_code == 422
+    assert totals(boss, "refused") == {"signin-closed": 2, "signin-blocked": 1}
+
+
+def test_limits_on_rooms(boss, monkeypatch):
+    ben, cy = another(monkeypatch, sub="2", email="ben@gmail.com"), another(monkeypatch, sub="3", email="cy@gmail.com")
+    rules(boss, seats=1, rooms_each=1, hours=2)
+    room = open_room(ben, max_viewers=8).json()
+    assert open_room(ben).status_code == 409 and open_room(boss).status_code == 201
+    assert cy.post(f"/api/rooms/{room['code']}/join", json={"display_name": "c"}).status_code == 201
+    assert boss.post(f"/api/rooms/{room['code']}/join", json={"display_name": "m"}).status_code == 409
+    with main.db.tx() as tx:
+        assert abs(tx.one("SELECT expires_at FROM wp_rooms WHERE code = ?", room["code"])["expires_at"] - time.time() - 7200) < 60
+    rules(boss, hosts="admins", cameras=False)
+    assert open_room(cy).status_code == 403
+    seen = ben.post(f"/api/rooms/{room['code']}/poll", json={}, headers={"Authorization": f"Bearer {room['token']}"}).json()
+    assert seen["can"] == {"cameras": False, "youtube": True} and len(seen["ids"]) == 2
+    assert totals(boss, "refused") == {"full": 1} and totals(boss, "shared") == {"movie": 1}
+
+
+def test_stepping_into_a_room(boss, monkeypatch):
+    ben, cy = another(monkeypatch, sub="2", email="ben@gmail.com"), another(monkeypatch, sub="3", email="cy@gmail.com")
+    host = open_room(ben, name="Loud", password="pw").json(); path = f"/api/admin/rooms/{host['code']}"
+    guest = cy.post(f"/api/rooms/{host['code']}/join", json={"display_name": "Cy", "password": "pw"}).json()
+    seen = boss.get(path).json()
+    assert [(p["name"], p["email"], p["role"]) for p in seen["people"]] == [("x", "ben@gmail.com", "host"), ("Cy", "cy@gmail.com", "viewer")]
+    assert "password" not in str(seen) and "token" not in str(seen)
+    poll = lambda who, seat: who.post(f"/api/rooms/{host['code']}/poll", json={}, headers={"Authorization": f"Bearer {seat['token']}"})
+    boss.post(f"{path}/message", json={"text": " Please turn it down "})
+    assert poll(cy, guest).json()["message"]["text"] == "Please turn it down" and "ids" not in poll(cy, guest).json()
+    boss.post(f"{path}/lock", json={"locked": True})
+    assert poll(ben, host).json()["room"]["locked"]
+    assert boss.post(f"{path}/remove", json={"id": host["id"]}).status_code == 400
+    boss.post(f"{path}/remove", json={"id": guest["id"]})
+    assert poll(cy, guest).status_code == 401 and poll(ben, host).json()["ids"] == [host["id"]]
+    assert boss.post("/api/admin/close", json={"which": "empty"}).json() == {"rooms": 0}
+    assert boss.post("/api/admin/close", json={"which": "all"}).json() == {"rooms": 1}
+    log = boss.get("/api/admin/log").json()["log"]
+    assert [(r["action"], r["target"]) for r in log] == [("closed", "every room"), ("closed", "every empty room"), ("removed from a room", "cy@gmail.com"), ("locked", "room “Loud”"), ("wrote to", "room “Loud”")]
+    assert totals(boss, "size") == {"movie:2": 1} and totals(boss, "length") == {"movie:0": 1}
+
+
+def test_blocks_can_end_by_themselves(boss, monkeypatch):
+    ben = another(monkeypatch, sub="2", email="ben@gmail.com")
+    user = boss.get("/api/admin/users", params={"search": "ben"}).json()["users"][0]
+    boss.post(f"/api/admin/users/{user['id']}/block", json={"blocked": True, "hours": 24, "reason": "Shouting"})
+    found = boss.get("/api/admin/users", params={"show": "blocked"}).json()
+    assert found["total"] == 1 and found["users"][0]["block_reason"] == "Shouting"
+    assert sign_in(ben, monkeypatch, sub="2", email="ben@gmail.com").headers["location"].endswith("signin=blocked")
+    with main.db.tx() as tx:
+        tx.run("UPDATE wp_users SET blocked_until = ? WHERE id = ?", time.time() - 1, user["id"])
+    assert sign_in(ben, monkeypatch, sub="2", email="ben@gmail.com").headers["location"].endswith("/music")
+    assert open_room(ben).status_code == 201 and boss.get("/api/admin/users", params={"show": "blocked"}).json()["total"] == 0
+    seen = boss.get(f"/api/admin/users/{user['id']}").json()
+    assert len(seen["devices"]) == 1 and seen["rooms"][0]["role"] == "host" and seen["history"][0]["detail"] == "for 24 hours: Shouting"
+    boss.post(f"/api/admin/users/{user['id']}/delete")
+    assert boss.get(f"/api/admin/users/{user['id']}").status_code == 404 and ben.get("/api/auth/me").json()["user"] is None
+    assert "ben@gmail.com" not in str(boss.get("/api/admin/log").json())
+
+
+def test_visitors_are_counted_once_a_day_and_once_a_week(boss, monkeypatch):
+    assert totals(boss, "active") == {"new": 1} and list(totals(boss, "kept").values()) == [1]
+    sign_in(boss, monkeypatch)
+    assert totals(boss, "active") == {"new": 1}
+    with main.db.tx() as tx:  # signed up two weeks ago, and was last here a week ago
+        tx.run("UPDATE wp_users SET created_at = ?, last_seen = ?", time.time() - 14 * 86400, time.time() - 7 * 86400)
+    sign_in(boss, monkeypatch)
+    kept = totals(boss, "kept")
+    assert totals(boss, "active") == {"new": 1, "back": 1} and sorted(k.split("+")[1] for k in kept) == ["0", "2"]
+    assert all(time.strptime(k.split("+")[0], "%Y-%m-%d").tm_wday == 0 for k in kept)  # Mondays
+
+
+def test_reports_and_the_rest(boss, monkeypatch):
+    seat = open_room(boss).json(); headers = {"Authorization": f"Bearer {seat['token']}"}
+    tell = lambda event: boss.post(f"/api/rooms/{seat['code']}/report", json={"event": event}, headers=headers).status_code
+    assert tell("connected-fast") == 202 and tell("made-up") == 422
+    assert boss.post(f"/api/rooms/{seat['code']}/report", json={"event": "film"}).status_code == 401
+    assert totals(boss, "report") == {"movie:connected-fast": 1} and totals(boss, "peak") == {"": 1}
+    health = boss.get("/api/admin/health").json()
+    assert health["rows"]["rooms"] == 1 and health["admins"] == ["maya@gmail.com"] and "s" != health.get("secret")
+    assert boss.get("/api/admin/view").json() == {"view": None}
+    boss.post("/api/admin/view", json={"view": {"cards": ["a"]}})
+    assert boss.get("/api/admin/view").json() == {"view": {"cards": ["a"]}}
+    assert boss.post("/api/admin/view", json={"view": {"x": "y" * 9000}}).status_code == 422

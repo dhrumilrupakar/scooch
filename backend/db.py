@@ -52,8 +52,18 @@ UPDATES = [
     ["ALTER TABLE wp_sessions ADD COLUMN created_at DOUBLE PRECISION",
      "ALTER TABLE wp_sessions ADD COLUMN last_seen DOUBLE PRECISION",
      "ALTER TABLE wp_sessions ADD COLUMN device TEXT"],
+    ["ALTER TABLE wp_users ADD COLUMN last_seen DOUBLE PRECISION",
+     "ALTER TABLE wp_users ADD COLUMN blocked_until DOUBLE PRECISION",
+     "ALTER TABLE wp_users ADD COLUMN block_reason TEXT",
+     "ALTER TABLE wp_rooms ADD COLUMN peak INTEGER NOT NULL DEFAULT 1",
+     "ALTER TABLE wp_rooms ADD COLUMN message TEXT",
+     # What admins did, so several of them can work together and nothing happens unseen.
+     """CREATE TABLE wp_log (
+        id TEXT PRIMARY KEY, at DOUBLE PRECISION NOT NULL, admin TEXT NOT NULL,
+        action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL)""",
+     "CREATE INDEX wp_log_at ON wp_log (at)"],
 ]
-NEW_TABLES = {1: ["wp_users", "wp_sessions"], 2: ["wp_stats", "wp_site"]}
+NEW_TABLES = {1: ["wp_users", "wp_sessions"], 2: ["wp_stats", "wp_site"], 4: ["wp_log"]}
 
 
 class NotConfigured(Exception):
@@ -94,6 +104,12 @@ class Tx:
         self.run("""INSERT INTO wp_stats (hour, event, kind, n) VALUES (?, ?, ?, ?)
                     ON CONFLICT (hour, event, kind) DO UPDATE SET n = wp_stats.n + excluded.n""",
                  time.strftime("%Y-%m-%dT%H", time.gmtime()), event, kind, n)
+
+    def peak(self, event: str, n: float) -> None:
+        """Keeps the highest of the hour instead of a total."""
+        self.run("""INSERT INTO wp_stats (hour, event, kind, n) VALUES (?, ?, '', ?)
+                    ON CONFLICT (hour, event, kind) DO UPDATE SET n = CASE WHEN excluded.n > wp_stats.n THEN excluded.n ELSE wp_stats.n END""",
+                 time.strftime("%Y-%m-%dT%H", time.gmtime()), event, n)
 
     def _sql(self, sql: str) -> str:
         return sql.replace("?", "%s") if self.postgres else sql
@@ -214,3 +230,12 @@ def _close(conn):
 
 
 db = Database()
+
+
+def note(event: str, kind: str = "") -> None:
+    """Counts something on its own, for when the request itself is about to fail. Never the reason one does."""
+    try:
+        with db.tx() as tx:
+            tx.count(event, kind)
+    except Exception:
+        pass

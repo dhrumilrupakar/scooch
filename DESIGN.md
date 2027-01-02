@@ -71,6 +71,12 @@ Same skeleton for both apps, so learning one teaches the other.
 - Movement answers something a person did, or shows that something moved.
 - Everything stops for people who ask for reduced motion.
 
+## The admin side
+
+- Sentences first, numbers second, charts third. Each sentence says what happened, why it probably did, and where to go. It stays quiet until there are enough numbers behind it.
+- Petrol and tobacco belong to the two apps. New and returning visitors are violet #8b7bd8 and ochre #a8892f. Everything else is petrol alone. Red is only for what failed.
+- Every chart is a card that can be moved. Anything that reaches other people asks first.
+
 ## Floor
 
 Every control at least 40px. Visible keyboard focus. Works at 360px wide. A decoration that makes a film stutter goes.

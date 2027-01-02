@@ -28,7 +28,15 @@ export class GuestSession extends Session {
 
   // ---------- connection ----------
 
-  start() { super.start(); this.reconnect(); }
+  start() { this.begun = performance.now(); super.start(); this.reconnect(); }
+
+  // How long the first connection took, or that it never came. Said once.
+  tellOutcome(connected) {
+    if (this.outcome) return;
+    this.outcome = true;
+    const seconds = (performance.now() - this.begun) / 1000;
+    this.report(!connected ? "connected-never" : seconds < 4 ? "connected-fast" : seconds < 10 ? "connected-okay" : "connected-slow");
+  }
 
   pollDelay() { return this.state.status === "connected" ? 20_000 : 1000; }
 
@@ -39,6 +47,7 @@ export class GuestSession extends Session {
       this.set({ people: data.people.map((p) => ({ cam: false, mic: false, ...known.get(p.id), ...p, status: "connecting" })) });
     }
     const cameBack = data.host_online && !this.hostOnline;
+    if (!data.host_online || cameBack) this.begun = performance.now(); // waiting for the host isn't a slow connection
     this.hostOnline = data.host_online;
     if (this.state.status !== "connected") {
       this.set({ status: data.host_online ? "connecting" : "waiting" });
@@ -51,6 +60,7 @@ export class GuestSession extends Session {
   // plus the ones it would not: host refreshed, new network, crashed tab.
   async reconnect() {
     if (this.stopped) return;
+    if (this.state.status === "connected" && (this.drops = (this.drops || 0) + 1) <= 3) this.report("dropped", true);
     this.teardown();
     const sid = (this.sid = crypto.randomUUID());
     this.deadline = performance.now() + HANDSHAKE_TIMEOUT;
@@ -95,6 +105,7 @@ export class GuestSession extends Session {
       const open = () => {
         this.lastHeard = performance.now();
         this.set({ status: "connected", attempts: 0 });
+        this.tellOutcome(true);
         sendJson(channel, { t: "hello" });
         sendJson(channel, { t: "media", ...this.faces.status });
         this.onOpen();
@@ -136,7 +147,8 @@ export class GuestSession extends Session {
     if (this.state.status === "connected") {
       if (now - this.lastHeard > SILENCE_TIMEOUT) this.reconnect();
       else this.onSteady(now);
-    } else if (now > this.deadline && this.hostOnline) this.reconnect();
+    } else if (!this.outcome && this.hostOnline && now - this.begun > 45_000) this.tellOutcome(false);
+    if (this.state.status !== "connected" && now > this.deadline && this.hostOnline) this.reconnect();
   }
 
   // Back from sleep or a network change: don't wait for the timeout if the link is already dead.
@@ -145,5 +157,8 @@ export class GuestSession extends Session {
         performance.now() - this.lastHeard > 4000) this.reconnect();
   }
 
-  stop() { super.stop(); this.teardown(); this.faces.stop(); }
+  stop() {
+    if (!this.outcome && this.hostOnline && performance.now() - this.begun > 15_000) this.tellOutcome(false); // gave up waiting
+    super.stop(); this.teardown(); this.faces.stop();
+  }
 }

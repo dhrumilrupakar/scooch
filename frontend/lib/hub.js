@@ -43,6 +43,10 @@ export class HubSession extends Session {
       if (s.kind === "ready") { if (latest.get(s.from) === s) this.connect(s.from, s.data.sid); }
       else this.onSignal(s);
     }
+    for (const [id, peer] of this.peers) if (data.ids && !data.ids.includes(id)) { // removed by the people who run the site
+      sendJson(peer.channel, { t: "kicked" });
+      setTimeout(() => { if (this.peers.get(id) === peer) { this.drop(id); this.publishPeople(); } }, 300);
+    }
     for (const id of this.peers.keys()) if (!data.people.some((p) => p.id === id)) {
       // Missing from the list can just mean a slow check-in, so a live connection stays.
       if (this.peers.get(id).pc.connectionState !== "connected") this.drop(id);

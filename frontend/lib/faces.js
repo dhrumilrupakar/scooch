@@ -44,6 +44,7 @@ export class Faces {
       track.contentHint = what === "cam" ? "motion" : "speech";
       this.local[kind] = track;
       this.changed({ busy: null, [what]: true });
+      this.session.report?.(what === "cam" ? "camera" : "mic");
     } catch (error) {
       const name = what === "cam" ? "camera" : "microphone";
       this.set({ busy: null, error: {

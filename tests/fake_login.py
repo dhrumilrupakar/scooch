@@ -22,7 +22,7 @@ auth.PROVIDERS["google"]["authorize"] = "http://localhost:3000/api/pretend"
 @main.app.get("/api/pretend")
 def pretend(state: str, nonce: str):
     link = lambda name, email: f'<p><a href="/api/auth/google/callback?state={state}&code={name}|{email}|{nonce}">{name}</a></p>'
-    return HTMLResponse(link("Maya", "maya@gmail.com") + link("Ben", "ben@gmail.com") + link("Spam", "x@mailinator.com"))
+    return HTMLResponse(link("Maya", "maya@gmail.com") + link("Ben", "ben@gmail.com") + link("Cy", "cy@gmail.com") + link("Spam", "x@mailinator.com"))
 
 
 def exchange(provider, code, verifier):

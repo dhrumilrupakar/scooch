@@ -10,10 +10,10 @@ import { ErrorText, Icon } from "./base";
 
 export function Queue({ session, state, mayRun, connected, onPick }) {
   const { jam, covers, adding } = state, me = session.seat.id;
-  const { youtube } = useAccount(), [browsing, setBrowsing] = useState(false);
-  if (browsing) return <YouTubeBrowser session={session} clientId={youtube} onClose={() => setBrowsing(false)} />;
+  const { youtube } = useAccount(), allowed = state.can.youtube, [browsing, setBrowsing] = useState(false);
+  if (browsing && allowed) return <YouTubeBrowser session={session} clientId={youtube} onClose={() => setBrowsing(false)} />;
   return <>
-    <AddLink session={session} connected={connected} onPick={onPick} onBrowse={youtube && (() => setBrowsing(true))} />
+    <AddLink session={session} connected={connected} onPick={onPick} allowed={allowed} onBrowse={youtube && allowed && (() => setBrowsing(true))} />
     {adding > 0 && <p role="status" className="px-4 pb-2 text-sm text-dim">Reading {adding} {adding === 1 ? "song" : "songs"}…</p>}
     <motion.ol layoutScroll className="flex-1 min-h-0 overflow-y-auto px-2 pb-4">
       {!jam.queue.length && <li className="px-2 py-6 text-dim text-pretty">Nothing is waiting. Anyone here can add songs, and the one with the most votes plays next.</li>}
@@ -40,7 +40,7 @@ export function Queue({ session, state, mayRun, connected, onPick }) {
 }
 const QUIET = "size-10 -mx-1 shrink-0 hidden place-items-center rounded-full text-dim hover:text-ink group-hover:grid group-focus-within:grid pointer-coarse:grid";
 
-function AddLink({ session, connected, onPick, onBrowse }) {
+function AddLink({ session, connected, onPick, onBrowse, allowed }) {
   const [link, setLink] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function submit(e) {
     e.preventDefault();
@@ -53,10 +53,10 @@ function AddLink({ session, connected, onPick, onBrowse }) {
     <div className="shrink-0 px-4 pb-3 space-y-2">
       <button className="btn-main w-full" disabled={!connected} onClick={onPick}><Icon name="plus" size={18} />Add songs from this device</button>
       {onBrowse && <button className="btn-quiet w-full" disabled={!connected} onClick={onBrowse}>Browse your YouTube</button>}
-      <form onSubmit={submit} className="flex gap-1.5">
+      {allowed && <form onSubmit={submit} className="flex gap-1.5">
         <input className="field !rounded-full !text-sm" aria-label="YouTube link" placeholder="Or paste a YouTube link" value={link} onChange={(e) => { setLink(e.target.value); setError(""); }} autoComplete="off" inputMode="url" />
         <button className="btn-quiet !px-3.5 text-sm" disabled={busy || !connected || !link.trim()}>{busy ? "…" : "Add"}</button>
-      </form>
+      </form>}
       <ErrorText>{error}</ErrorText>
     </div>
   );

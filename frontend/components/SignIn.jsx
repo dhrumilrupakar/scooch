@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { refreshAccount, signOut, useAccount } from "@/lib/account";
 import { ErrorText, Initial, Menu } from "./base";
+import { JoinByCode } from "./JoinByCode";
 import { Loading, Scene } from "./Places";
 
 const PROBLEMS = {
@@ -11,6 +12,7 @@ const PROBLEMS = {
   expired: "That took too long, or cookies are blocked. Try again.",
   failed: "Sign-in didn't work. Try again in a moment.",
   blocked: "This account has been blocked.",
+  closed: "New accounts aren’t open to everyone right now. If you were invited, use the address the invitation was for.",
 };
 
 // Why the last attempt to sign in didn't work, taken from the address and then cleared from it.
@@ -62,12 +64,14 @@ export function AccountMenu() {
 
 export function SiteNotice() {
   const { site } = useAccount();
-  return site?.notice ? <p role="status" className="relative z-30 bg-ink text-bg px-5 py-2.5 text-sm font-medium text-center">{site.notice}</p> : null;
+  return site?.notice ? <p role="status" className={`relative z-30 ${site.tone === "warning" ? "bg-warn" : "bg-ink"} text-bg px-5 py-2.5 text-sm font-medium text-center`}>{site.notice}</p> : null;
 }
 
 // Stands in for an app's start page while an admin has it switched off.
 export function OpenApp({ kind, children }) {
-  const { site } = useAccount();
+  const { site, user } = useAccount(), app = kind === "music" ? "music" : "movies";
+  if (site?.[kind] !== false && site?.hosts === "admins" && user && !user.admin)
+    return <Scene title="Got an invite?" app={app}><p className="text-dim text-pretty">Only the people who run the site can open rooms right now. You can join any room you have a code or link for.</p><JoinByCode /></Scene>;
   if (site?.[kind] !== false) return children;
   return <Scene title={`${kind === "music" ? "OpenGarage" : "Scooch"} is taking a break`} app={kind === "music" ? "music" : "movies"}><p className="text-dim">{site.notice || "It will be back soon."} Rooms that are already open still work.</p><a className="btn-main" href="/">Back to start</a></Scene>;
 }
