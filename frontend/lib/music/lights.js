@@ -29,7 +29,7 @@ export function fullScreen(gl) {
 // Draws the room behind everything. read() gives the look and what the music is doing.
 export class Lights {
   constructor(canvas, read) {
-    Object.assign(this, { canvas, read, shown: { ...quiet }, colors: null, ride: 0, fx: [0, 0, 0, 0], sharp: 1, slow: 0, fade: 0, last: performance.now() });
+    Object.assign(this, { canvas, read, shown: { ...quiet }, colors: null, ride: 0, fx: [0, 0, 0, 0, 0], sharp: 1, slow: 0, fade: 0, last: performance.now() });
     this.copy = Object.assign(document.createElement("canvas"), { width: 320, height: 180 }); // for cameras that want to stand in the room
     this.copyTo = this.copy.getContext("2d");
     canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -82,7 +82,7 @@ export class Lights {
     this.ride += gone * (0.25 + 1.5 * shown.level + 1.2 * shown.low + (calm ? 0 : 1.5 * shown.drop));
     const wanted = LIGHTS[look.lights][1].map(rgb);
     this.colors = this.colors ? this.colors.map((c, i) => c.map((v, k) => ease(v, wanted[i][k], 4, 4))) : wanted;
-    ["lasers", "disco", "smoke", "confetti"].forEach((id, i) => { this.fx[i] = ease(this.fx[i], look.effects.includes(id) && !(calm && id === "lasers") ? 1 : 0, 5, 5); if (this.fx[i] < 0.01) this.fx[i] = 0; });
+    ["lasers", "disco", "smoke", "confetti", "drops"].forEach((id, i) => { this.fx[i] = ease(this.fx[i], look.effects.includes(id) && !(calm && id === "lasers") ? 1 : 0, 5, 5); if (this.fx[i] < 0.01) this.fx[i] = 0; });
 
     // Changing rooms: lights down, move, lights up.
     const next = `${look.scene}/${look.filter}`;
@@ -107,7 +107,8 @@ export class Lights {
     gl.uniform1f(at("uFade"), this.fade);
     gl.uniform1fv(at("uBands"), shown.bands);
     gl.uniform3fv(at("uC"), this.colors.flat());
-    gl.uniform4fv(at("uFx"), this.fx);
+    gl.uniform4fv(at("uFx"), this.fx.slice(0, 4));
+    gl.uniform1f(at("uDrops"), this.fx[4]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.picture);
     gl.uniform1i(at("uPicture"), 0);

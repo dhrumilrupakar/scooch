@@ -3,10 +3,23 @@
 export const VERTEX = `#version 300 es
 in vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }`;
 
+// Folds of glossy liquid, without any noise textures: a wave pushed through itself a few times gives a height,
+// and its slope gives the shine. Returns the slope in xy and the height in z.
+export const FLUID = `
+float fold(vec2 p, float t, float rough) {
+  vec2 q = p;
+  for (int i = 1; i < 5; i++) { float k = float(i); q += rough / k * sin(k * 1.35 * q.yx + vec2(t * 1.1, -t * .8) + vec2(k * 1.9, k * 1.1)); }
+  return .5 + .25 * sin(q.x * 2.3 + q.y * 1.1) + .25 * sin(q.y * 1.7 - q.x * 1.2 + t * .5);
+}
+vec3 fluid(vec2 p, float t, float rough) {
+  const vec2 e = vec2(.012, 0.); float h = fold(p, t, rough);
+  return vec3((fold(p + e.xy, t, rough) - h) / e.x, (fold(p + e.yx, t, rough) - h) / e.x, h);
+}`;
+
 const COMMON = `#version 300 es
 precision highp float;
 out vec4 paint;
-uniform vec2 uSize; uniform float uTime, uRide, uLow, uMid, uHigh, uLevel, uBeat, uDrop, uCount, uFade;
+uniform vec2 uSize; uniform float uTime, uRide, uLow, uMid, uHigh, uLevel, uBeat, uDrop, uCount, uFade, uDrops;
 uniform float uBands[24]; uniform vec3 uC[4]; uniform vec4 uFx; uniform sampler2D uPicture; uniform vec2 uPictureSize;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -18,6 +31,22 @@ float box(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.)) + min
 `;
 
 const SCENE = {
+  // Folds of glossy liquid. The bass swells it, each beat runs along the shine, and a drop floods it with light.
+  liquid: `${FLUID}
+vec3 tone(float x) { return x < .4 ? mix(uC[0] * 1.3, uC[2], x / .4) : x < .75 ? mix(uC[2], uC[1], (x - .4) / .35) : mix(uC[1], uC[3], (x - .75) / .25); }
+vec3 scene(vec2 p) {
+  p *= 1. - .05 * uLow - .05 * uDrop;
+  vec3 f = fluid(p * vec2(.8, 1.) * mix(1.25, 1., smoothstep(.5, 1.3, uSize.x / uSize.y)) + vec2(1.3, .2), 50. + uRide * .42, .6 + .07 * uMid);
+  vec3 n = normalize(vec3(-f.xy * (.46 + .14 * uLow), 1.)), lamp = normalize(vec3(-.55, .75, .6)), other = normalize(vec3(.8, -.45, .5));
+  float lit = max(dot(n, lamp), 0.), back = max(dot(n, other), 0.), sheen = pow(1. - n.z, 1.4), deep = smoothstep(0., .85, f.z), v = band(fract(f.z * .8 + .1));
+  float shine = pow(max(dot(n, normalize(lamp + vec3(0., 0., 1.))), 0.), 34.);
+  vec3 c = tone(clamp(.12 + lit * .5 + deep * .22, 0., 1.)) * (.05 + 1.1 * mix(.4, 1., deep) * lit * lit) * (.75 + .5 * uLevel + .3 * v);
+  c += uC[3] * pow(back, 3.) * (.07 + .35 * deep) * (.6 + .6 * uMid);
+  c += tone(clamp(.6 + .4 * n.x - .25 * n.y, .35, 1.)) * sheen * (.1 + .55 * deep) * (.7 + .6 * v);
+  c += mix(uC[1], uC[3], .55) * shine * (.1 + .45 * deep + .75 * uBeat);
+  c *= .5 + .65 * smoothstep(.08, .78, f.z + .25 * sin(p.x * 1.1 + uRide * .2) * sin(p.y * 1.3 - uRide * .15) + .12 * uLow);
+  return c * (1. + .5 * uDrop);
+}`,
   // The inside of a garage at night. The door rides up with the music and lets the light in.
   garage: `
 vec3 scene(vec2 p) {
@@ -210,6 +239,18 @@ vec3 ball(vec2 p) {
   float r = hash(i), spot = smoothstep(.27, .1, length(f * vec2(1., 1.2) + (vec2(hash(i + 4.), hash(i + 6.)) - .5) * .35)) * step(.35, r);
   return mix(uC[3], r > .7 ? uC[1] : uC[2], .45) * spot * (.12 + .4 * band(hash(i + 2.)) + .18 * uBeat);
 }
+vec3 drops(vec2 p) { // small lights hanging in the water, each listening to its own part of the sound
+  vec3 c = vec3(0.);
+  for (int l = 0; l < 3; l++) {
+    float k = float(l), s = 2.1 + k * 1.3; vec2 q = p * s + vec2(k * 7.1 + uRide * (.05 + .03 * k), -uRide * (.09 + .05 * k)), i = floor(q);
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+      vec2 cell = i + vec2(a, b); float r = hash(cell + k * 13.); if (r < .55) continue;
+      vec2 o = cell + .5 + .32 * vec2(sin(uTime * .5 + r * 40.), cos(uTime * .4 + r * 70.)) - q; float v = band(hash(cell + 4.)), d = length(o), size = (.02 + .035 * hash(cell + 2.)) * (1. + .8 * v);
+      c += mix(r > .78 ? uC[1] : uC[3], uC[3], .35) * (smoothstep(size, size * .3, d) * (.3 + 1.1 * v) + .0045 * (.3 + 1.6 * v + .5 * uBeat) / (d * d + .012) * smoothstep(.62, .1, d)) * (1. - .2 * k);
+    }
+  }
+  return c;
+}
 float smoke(vec2 p) { return smoothstep(.3, .95, cloud(vec2(p.x * 1.1 - uTime * .07, p.y * 1.7 - uTime * .035) + cloud(p * 1.4 + uTime * .05)) + .25 - p.y * .32); }
 vec4 confetti(vec2 p) {
   if (uDrop < .03) return vec4(0.);
@@ -227,6 +268,7 @@ void main() {
   vec2 p = (gl_FragCoord.xy * 2. - uSize) / uSize.y, flat_ = p; ${WARP[filter] || ""}
   vec3 c = scene(p);
   if (uFx.z > 0.) { float s = smoke(p); c = mix(c, c * .75 + mix(uC[2], uC[1], .5 + .5 * sin(p.x + uTime * .2)) * (.07 + .2 * uLevel + .12 * uBeat), s * .6 * uFx.z); }
+  if (uDrops > 0.) c += drops(p) * uDrops;
   if (uFx.y > 0.) c += ball(p) * uFx.y;
   if (uFx.x > 0.) c += lasers(p) * uFx.x;
   if (uFx.w > 0.) { vec4 k = confetti(p); c = mix(c, k.rgb, k.a * uFx.w); }

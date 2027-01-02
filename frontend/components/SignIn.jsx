@@ -42,7 +42,7 @@ export function AccountMenu() {
   const [error, setError] = useState(""), [deleting, setDeleting] = useState(false);
   if (!user) return null;
   return <>
-    <Menu label="Your account" side="bottom" className="w-72 p-4 space-y-3" triggerClass="rounded-full transition hover:opacity-80" trigger={<Initial name={user.name} className="size-10" />}>
+    <Menu label="Your account" side="bottom" className="w-72 p-4 space-y-3" triggerClass="rounded-full transition hover:opacity-80" trigger={<Initial name={user.name} className="size-11 glass !text-base" />}>
       <p className="break-words"><span className="font-semibold">{user.name}</span><span className="block text-sm text-dim">{user.email}</span></p>
       <ErrorText>{error}</ErrorText>
       {user.admin && <a className="btn-quiet w-full" href="/admin">Admin</a>}
@@ -55,7 +55,7 @@ export function AccountMenu() {
 
 export function SiteNotice() {
   const { site } = useAccount();
-  return site?.notice ? <p role="status" className="relative z-30 bg-ink text-bg px-5 py-2.5 text-sm font-medium text-center">{site.notice}</p> : null;
+  return site?.notice ? <p role="status" className="relative z-30 text-[#07100f] [background:var(--aurora)] px-5 py-2.5 text-sm font-medium text-center">{site.notice}</p> : null;
 }
 
 // Stands in for an app's start page while an admin has it switched off.

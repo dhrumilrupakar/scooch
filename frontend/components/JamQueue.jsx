@@ -20,10 +20,10 @@ export function Queue({ session, state, mayRun, connected, onPick }) {
       <AnimatePresence initial={false}>{jam.queue.map((song) => {
         const voted = song.votes.includes(me), removable = mayRun || song.by === me;
         return (
-          <motion.li key={song.id} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="group flex items-center gap-3 rounded-[10px] px-2 py-2 hover:bg-white/8 focus-within:bg-white/8">
-            {mayRun && song.ready ? <button className="relative shrink-0 rounded-[6px]" aria-label={`Play ${song.title} now`} title="Play now" onClick={() => session.act({ do: "pick", id: song.id })}>
+          <motion.li key={song.id} layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="group flex items-center gap-3 rounded-[18px] px-2 py-2 hover:bg-white/8 focus-within:bg-white/8">
+            {mayRun && song.ready ? <button className="relative shrink-0 rounded-[14px]" aria-label={`Play ${song.title} now`} title="Play now" onClick={() => session.act({ do: "pick", id: song.id })}>
               <Cover url={covers[song.id]} title={song.title} className="size-12 text-xl" />
-              <span className="absolute inset-0 grid place-items-center rounded-[6px] bg-black/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><Icon name="play" size={22} /></span></button>
+              <span className="absolute inset-0 grid place-items-center rounded-[14px] bg-black/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><Icon name="play" size={22} /></span></button>
               : <Cover url={covers[song.id]} title={song.title} className="size-12 text-xl" />}
             <div className="flex-1 min-w-0">
               <p className="truncate font-medium" title={song.title}>{song.title}</p>
@@ -31,14 +31,14 @@ export function Queue({ session, state, mayRun, connected, onPick }) {
             </div>
             {removable && <button className={QUIET} aria-label={`Remove ${song.title}`} title="Remove" onClick={() => session.act({ do: "remove", id: song.id })}><Icon name="close" size={16} /></button>}
             <button aria-pressed={voted} aria-label={`Vote for ${song.title}, ${song.votes.length} ${song.votes.length === 1 ? "vote" : "votes"}`} disabled={!connected} onClick={() => session.act({ do: "vote", id: song.id })}
-              className={`shrink-0 grid place-items-center min-w-11 h-12 rounded-[10px] transition duration-200 active:scale-90 ${voted ? "bg-accent text-black" : "bg-white/8 hover:bg-white/16"}`}>
+              className={`shrink-0 grid place-items-center min-w-11 h-12 rounded-[16px] transition duration-200 active:scale-90 ${voted ? "text-[#07100f] [background:var(--aurora)]" : "bg-white/8 hover:bg-white/16"}`}>
               <Icon name="up" size={16} /><span className="text-xs font-semibold tabular-nums -mt-1"><NumberFlow value={song.votes.length} /></span></button>
           </motion.li>);
       })}</AnimatePresence>
     </motion.ol>
   </>;
 }
-const QUIET = "size-10 -mx-1 shrink-0 hidden place-items-center rounded-[10px] text-dim hover:text-ink group-hover:grid group-focus-within:grid pointer-coarse:grid";
+const QUIET = "size-10 -mx-1 shrink-0 hidden place-items-center rounded-full text-dim hover:text-ink group-hover:grid group-focus-within:grid pointer-coarse:grid";
 
 function AddLink({ session, connected, onPick, onBrowse }) {
   const [link, setLink] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -50,11 +50,11 @@ function AddLink({ session, connected, onPick, onBrowse }) {
     setBusy(false);
   }
   return (
-    <div className="shrink-0 px-3 pb-3 space-y-2">
+    <div className="shrink-0 px-4 pb-3 space-y-2">
       <button className="btn-main w-full" disabled={!connected} onClick={onPick}><Icon name="plus" size={18} />Add songs from this device</button>
       {onBrowse && <button className="btn-quiet w-full" disabled={!connected} onClick={onBrowse}>Browse your YouTube</button>}
       <form onSubmit={submit} className="flex gap-1.5">
-        <input className="field !text-sm" aria-label="YouTube link" placeholder="Or paste a YouTube link" value={link} onChange={(e) => { setLink(e.target.value); setError(""); }} autoComplete="off" inputMode="url" />
+        <input className="field !rounded-full !text-sm" aria-label="YouTube link" placeholder="Or paste a YouTube link" value={link} onChange={(e) => { setLink(e.target.value); setError(""); }} autoComplete="off" inputMode="url" />
         <button className="btn-quiet !px-3.5 text-sm" disabled={busy || !connected || !link.trim()}>{busy ? "…" : "Add"}</button>
       </form>
       <ErrorText>{error}</ErrorText>

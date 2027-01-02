@@ -4,7 +4,8 @@ import { ACCEPT, formatTime } from "@/lib/media";
 import { QUALITIES } from "@/lib/rtc";
 import { FaceButtons } from "./Faces";
 import { PictureMenu, SoundMenu, SubtitleLine, SubtitleMenu, pictureStyle, usePreference } from "./Viewing";
-import { Icon, Menu, Options, Spinner } from "./base";
+import { Icon, Menu, Options } from "./base";
+import { Light } from "./Light";
 
 export function HostStage({ video, session, state, full, grow }) {
   const picker = useRef(null);
@@ -25,12 +26,13 @@ export function HostStage({ video, session, state, full, grow }) {
       <input ref={picker} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a video or audio file"
         onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
       {(!file || dragging) && (
-        <div className={`absolute inset-0 z-20 flex flex-col justify-end items-start p-6 sm:p-10 bg-[#07080c] transition-shadow duration-300 ${dragging ? "!bg-black/80 shadow-[inset_0_0_0_3px_#fff]" : ""}`}>
-          {dragging ? <p className="wide text-3xl font-semibold">Drop to play</p> : <>
-            <h2 className="text-2xl sm:text-4xl font-semibold text-balance max-w-[22ch] break-words">{resume ? `Choose “${resume.name}” to carry on from ${formatTime(resume.time)}` : "Choose something to watch"}</h2>
-            <p className="mt-3 text-dim">MP4, MKV, MP3 and more. The file stays on this computer.</p>
+        <div className={`absolute inset-0 z-20 flex flex-col justify-end items-start p-6 sm:p-10 overflow-hidden`}>
+          <Light glow={dragging ? 1.3 : 0.85} /><div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
+          <div className="relative">{dragging ? <p className="display text-5xl sm:text-7xl">Let it go here</p> : <>
+            <h2 className="display !leading-[1.04] text-4xl sm:text-6xl text-balance max-w-[16ch] break-words">{resume ? `Choose “${resume.name}” to carry on from ${formatTime(resume.time)}` : "Choose something to watch"}</h2>
+            <p className="mt-4 text-white/80">MP4, MKV, MP3 and more. The file stays on this computer.</p>
             <button className="btn-main mt-6" onClick={() => picker.current.click()}>Choose a file</button>
-          </>}
+          </>}</div>
         </div>
       )}
     </Frame>
@@ -59,8 +61,8 @@ export function ViewerStage({ video, session, state, full, grow }) {
   }, []);
 
   let cover = null;
-  if (status === "waiting") cover = <><Spinner /><p>{host} isn't here right now. This starts again when they're back.</p></>;
-  else if (status === "connecting") cover = <><Spinner /><p>{attempts > 1 && media ? "Reconnecting…" : `Connecting to ${host}…`}</p>
+  if (status === "waiting") cover = <><span className="drop mb-3" aria-hidden="true" /><p>{host} isn't here right now. This starts again when they're back.</p></>;
+  else if (status === "connecting") cover = <><span className="drop mb-3" aria-hidden="true" /><p>{attempts > 1 && media ? "Reconnecting…" : `Connecting to ${host}…`}</p>
     {attempts > 2 && <p className="text-sm text-dim max-w-sm">This is taking longer than usual. One of your networks may be blocking direct connections. Switching from office or school Wi-Fi to a home network or phone hotspot often helps.</p>}</>;
   else if (!media?.title) cover = <p>You're in. {host} is choosing something to watch.</p>;
   else if (media.ended) cover = <p>That's the end.</p>;
@@ -68,8 +70,8 @@ export function ViewerStage({ video, session, state, full, grow }) {
   return (
     <Frame video={video} full={full} grow={grow} session={session} state={state} media={media?.title ? media : null}
       canControl={status === "connected" && Boolean(media?.viewersControl)}>
-      {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-lg p-6 bg-[#07080c]/80 backdrop-blur-md">{cover}</div>}
-      {!cover && media?.paused && <span className="wide absolute left-5 top-4 text-lg font-semibold pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
+      {cover && <div role="status" className="absolute inset-0 z-10 grid place-content-center justify-items-center gap-3 text-center text-xl font-light text-balance p-6 bg-black/70 backdrop-blur-2xl">{cover}</div>}
+      {!cover && media?.paused && <span className="absolute left-6 top-5 text-xl font-light pointer-events-none [text-shadow:0_1px_12px_#000]">Paused</span>}
       {needsTap && !cover && <button className="btn-main absolute z-20 left-1/2 top-6 -translate-x-1/2" onClick={() => { video.current.muted = false; video.current.play(); setNeedsTap(false); }}><Icon name="volume" />Turn on sound</button>}
     </Frame>
   );
@@ -117,21 +119,21 @@ function Frame({ full, grow, video, session, state, media, canControl, onPick, d
   return <>
     {above}
     <div {...dropProps} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
-      className={`relative min-h-0 overflow-hidden lg:mx-3 lg:rounded-[6px] bg-black/40 [container-type:size] ${full ? "flex-1 lg:!mx-0 lg:!rounded-none" : grow ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
+      className={`relative min-h-0 overflow-hidden lg:ml-4 lg:mr-3 lg:rounded-[22px] bg-black/45 lg:shadow-[0_0_0_1px_#ffffff1a,0_30px_80px_-30px_#000] [container-type:size] ${full ? "flex-1 lg:!mx-0 lg:!rounded-none lg:!shadow-none" : grow ? "flex-1" : "aspect-video lg:aspect-auto lg:flex-1"} ${hide ? "cursor-none" : ""}`}>
       <video ref={video} playsInline autoPlay={!isHost} className="absolute inset-0 m-auto size-full" style={pictureStyle(shape)} />
       {media && !media.hasVideo && (
-        <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-[#07080c]/70">
-          <p className="wide text-3xl sm:text-5xl font-semibold break-words leading-tight pb-2 min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
+        <div className="absolute inset-0 flex items-center p-6 sm:p-10 bg-black/40">
+          <p className="display !leading-[1.06] text-4xl sm:text-7xl break-words pb-2 min-w-0 max-w-[20ch] line-clamp-4">{media.title}</p>
         </div>
       )}
       {media && <SubtitleLine session={session} captions={state.captions} size={textSize} raised={!hide} />}
       {children}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-20">
         {state.reactions.map((r) => <div key={r.id} className="float-up absolute bottom-20 text-center" style={{ left: `${r.x}%` }}>
-          <div className="text-4xl">{r.emoji}</div><div className="text-xs bg-black/60 rounded px-1.5">{r.name}</div></div>)}
+          <div className="text-4xl">{r.emoji}</div><div className="text-xs bg-black/60 rounded-full px-2 py-0.5">{r.name}</div></div>)}
       </div>
       {media && (
-        <div className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 sm:px-5 pb-2 pt-16 transition-opacity duration-300 ${hide ? "opacity-0 focus-within:opacity-100 has-data-[state=open]:opacity-100" : ""}`}>
+        <div className={`absolute inset-x-0 bottom-0 z-30 max-sm:bg-gradient-to-t max-sm:from-black/85 max-sm:via-black/45 max-sm:to-transparent px-3 pb-1.5 max-sm:pt-16 sm:inset-x-4 sm:bottom-4 sm:rounded-[26px] sm:px-5 sm:pt-2.5 sm:pb-2 player transition-opacity duration-500 ${hide ? "opacity-0 focus-within:opacity-100 has-data-[state=open]:opacity-100" : ""}`}>
           <Seek media={media} clock={clock} disabled={!canControl} onSeek={(t) => session.control("seek", t)} />
           <div className="flex items-center gap-0.5 -mx-2">
             {canControl && <button className="icon-btn !size-11 !text-white" onClick={toggle} aria-label={media.ended ? "Play again" : media.paused ? "Play" : "Pause"}>
@@ -204,10 +206,10 @@ function Notice({ problem, onClose }) {
   if (!problem) return null;
   const copy = async () => { try { await navigator.clipboard.writeText(problem.command); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
   return (
-    <div role="alert" className="relative z-30 mx-3 mb-2 flex gap-3 rounded-2xl bg-raised p-4">
+    <div role="alert" className="relative z-30 mx-4 mb-3 flex gap-3 glass-deep rounded-[22px] p-4.5">
       <div className="flex-1 min-w-0 space-y-2 text-sm">
         <p>{problem.text}</p>
-        {problem.command && <div className="flex gap-2"><code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap rounded-[8px] bg-bg px-3 py-2 font-mono text-xs select-all">{problem.command}</code>
+        {problem.command && <div className="flex gap-2"><code className="flex-1 min-w-0 overflow-x-auto whitespace-nowrap rounded-[12px] bg-black/40 px-3 py-2 font-mono text-xs select-all">{problem.command}</code>
           <button className="btn-quiet !h-8 !px-3 text-xs" onClick={copy}>{copied ? "Copied" : "Copy"}</button></div>}
         {problem.command && <p className="text-dim">Run it in a terminal from the file's folder. It needs the free tool FFmpeg.</p>}
       </div>

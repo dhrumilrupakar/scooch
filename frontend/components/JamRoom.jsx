@@ -65,7 +65,7 @@ export default function JamRoom({ session, onEnded }) {
           <Reactions list={state.reactions} />
           {song && sound.asleep && <button className="btn-main absolute z-30 left-1/2 top-1/3 -translate-1/2 !h-14 !px-7 text-lg" onClick={() => music.wake()}><Icon name="volume" />Tap to listen</button>}
           <NowPlaying session={session} state={state} mayRun={mayRun} onAdd={() => picker.current.click()} />
-          {dragging && <div className="absolute inset-3 z-40 grid place-items-center rounded-2xl bg-black/65 shadow-[inset_0_0_0_3px_#fff] pointer-events-none"><p className="sign text-5xl sm:text-6xl">Drop it in the queue</p></div>}
+          {dragging && <div className="absolute inset-4 z-40 grid place-items-center rounded-[32px] glass-deep pointer-events-none"><p className="display text-5xl sm:text-7xl">Let it go here</p></div>}
         </div>}>
       <input ref={picker} type="file" multiple accept={ACCEPT_SONGS} className="hidden" aria-label="Choose songs" onChange={(e) => { music.addFiles([...e.target.files]); e.target.value = ""; }} />
     </RoomShell>
@@ -83,7 +83,7 @@ function Stage({ session }) {
     return () => { lights.stop(); if (music.lights === lights) music.lights = null; };
   }, [session, music]);
   return <div className="absolute inset-0"><canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
-    <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" /><div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/90 via-black/55 via-45% to-transparent" /></div>;
+    <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" /><div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/80 via-black/40 via-45% to-transparent" /></div>;
 }
 
 // People with a camera on stand in the middle of the room; everyone else is a name along the top.
@@ -97,7 +97,7 @@ function Crew({ session, state, youtube }) {
   return (
     <div className="flex-1 min-h-0 [container-type:size] flex flex-col items-center justify-center gap-3 px-3 py-1 overflow-hidden">
       <ul aria-label="Listening" className={`flex flex-wrap justify-center gap-2 ${seen.length || youtube ? "" : "mb-auto"}`}>
-        {rest.map((p) => <li key={p.id} className={`flex items-center gap-2 rounded-full bg-black/50 pl-1 pr-3.5 h-9 text-sm backdrop-blur transition-shadow ${faces.speaking.includes(p.id) ? "shadow-[0_0_0_2px_var(--accent-color)]" : ""}`}>
+        {rest.map((p) => <li key={p.id} className={`flex items-center gap-2 rounded-full glass pl-1 pr-3.5 h-9 text-sm transition-shadow ${faces.speaking.includes(p.id) ? "!shadow-[0_0_0_2px_var(--accent-color)]" : ""}`}>
           <Initial name={p.name} className="size-7 text-xs" />{p.self ? "You" : p.name}{p.mic && <Icon name="mic" size={14} />}</li>)}
       </ul>
       {youtube && <TubeBox music={session.music} />}
@@ -113,7 +113,7 @@ function TubeBox({ music }) {
   const box = useRef(null);
   useEffect(() => { music.tube.mount(box.current); return () => music.tube.unmount(); }, [music]);
   // YouTube asks for its player to be fully visible and at least 200 pixels high.
-  return <div ref={box} className="w-full max-w-[min(48rem,calc((100cqh-4rem)*1.78))] min-w-[min(356px,100%)] aspect-video min-h-[200px] shrink-0 overflow-hidden rounded-[6px] bg-black" />;
+  return <div ref={box} className="w-full max-w-[min(48rem,calc((100cqh-4rem)*1.78))] min-w-[min(356px,100%)] aspect-video min-h-[200px] shrink-0 overflow-hidden rounded-[20px] bg-black shadow-[0_0_0_1px_#ffffff1f]" />;
 }
 
 const Reactions = ({ list }) => (
@@ -123,7 +123,7 @@ const Reactions = ({ list }) => (
 
 function CameraMenu({ music, camera }) {
   return (
-    <Menu label="Camera look" side="top" align="center" trigger={<Icon name="mask" />} triggerClass="dock-btn data-[state=open]:bg-white/25">
+    <Menu label="Camera look" side="top" align="center" trigger={<Icon name="mask" />} triggerClass="dock-btn data-[state=open]:bg-white/20">
       <p className="px-3 pt-2 pb-1 text-sm text-dim">Your look</p>
       <Options value={camera.look} options={LOOKS} onPick={(look) => music.setCamera({ look })} />
       <p className="px-3 pt-3 pb-1 text-sm text-dim">Behind you{camera.busy ? ", getting ready…" : ""}</p>

@@ -75,12 +75,12 @@ export function Tile({ person, stream, speaking, problem, className }) {
     if (stream) ref.current.play().catch(() => {});
   }, [stream, cam, problem]);
   return (
-    <figure className={`relative aspect-[4/3] overflow-hidden rounded-[6px] bg-raised ${className}`}>
+    <figure className={`relative aspect-[4/3] overflow-hidden rounded-[16px] bg-raised shadow-[0_0_0_1px_#ffffff1f,0_12px_32px_-12px_#000] ${className}`}>
       <span className="absolute inset-0 grid place-items-center pb-3 text-white/60">{problem ? <span className="text-xs">{problem}</span>
         : <Initial name={name} className="size-12 text-xl" />}</span>
       {cam && !problem && <video ref={ref} muted autoPlay playsInline aria-label={`${name}'s camera`} className={`absolute inset-0 size-full object-cover ${self ? "-scale-x-100" : ""}`} />}
-      {speaking && <span className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_2px_var(--accent-color)]" aria-hidden="true" />}
-      <figcaption className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1 pt-5 text-xs">
+      {speaking && <span className="absolute inset-0 rounded-[16px] shadow-[inset_0_0_0_2px_var(--accent-color)]" aria-hidden="true" />}
+      <figcaption className="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/75 to-transparent px-3 pb-1.5 pt-6 text-xs">
         <span className="truncate">{self ? "You" : name}</span>{!mic && <span className="shrink-0 text-white/75" title="Microphone off"><Icon name="micOff" size={13} /></span>}
       </figcaption>
     </figure>

@@ -7,6 +7,7 @@ import { Analytics } from "./Analytics";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsHighlight, TabsHighlightItem, TabsList, TabsTrigger } from "./animate-ui/tabs";
 import { Confirm, ErrorText, Initial, Logo, Spinner, Toggle } from "./base";
+import { Light } from "./Light";
 import { Scene } from "./Places";
 import { Notices } from "./Providers";
 
@@ -20,13 +21,14 @@ export default function Admin() {
   if (!account.required) return <Scene title="Turn on login first"><p className="text-dim">The admin page needs to know who you are. Set up Google or Yahoo sign-in and add your address to ADMIN_EMAILS.</p></Scene>;
   if (!account.user?.admin) return <Scene title="There’s nothing here"><p className="text-dim">This page doesn’t exist, or isn’t meant for the account you’re using.</p><a className="btn-main" href="/">Back to start</a></Scene>;
   return (
-    <div data-app="movies" className="min-h-dvh">
-      <Tabs value={tab} onValueChange={setTab} className="mx-auto max-w-6xl px-4 sm:px-8 pb-24">
-        <header className="sticky top-0 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 py-4 flex flex-wrap items-center gap-x-6 gap-y-3 bg-bg/90 backdrop-blur">
+    <div data-app="movies" className="relative min-h-dvh overflow-clip">
+      <Light split glow={0.42} className="!fixed [mask-image:linear-gradient(#000,transparent_85%)]" />
+      <Tabs value={tab} onValueChange={setTab} className="relative mx-auto max-w-[78rem] px-4 sm:px-8 pb-24">
+        <header className="sticky top-3 z-20 mt-3 glass-deep rounded-[28px] sm:rounded-full pl-6 pr-2 py-2 max-sm:px-3 max-sm:pt-4 max-sm:pb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
           <Logo /><span className="text-dim -ml-3">Admin</span>
-          <TabsHighlight className="absolute inset-0 rounded-[8px] bg-white/16"><TabsList className="flex max-sm:w-full sm:ml-auto rounded-[10px] bg-white/8 p-1">
+          <TabsHighlight className="absolute inset-0 rounded-full bg-white/18"><TabsList className="flex max-sm:w-full sm:ml-auto rounded-full bg-black/30 p-1">
             {[["now", "Right now"], ["numbers", "Analytics"], ["people", "People"], ["site", "Site"]].map(([id, label]) => (
-              <TabsHighlightItem key={id} value={id} className="flex-1"><TabsTrigger value={id} className="relative z-10 w-full h-10 px-3 sm:px-4 rounded-[8px] text-sm font-medium whitespace-nowrap text-dim transition-colors data-[state=active]:text-ink">{label}</TabsTrigger></TabsHighlightItem>))}
+              <TabsHighlightItem key={id} value={id} className="flex-1"><TabsTrigger value={id} className="relative z-10 w-full h-10 px-3 sm:px-5 rounded-full text-sm font-medium whitespace-nowrap text-dim transition-colors data-[state=active]:text-ink">{label}</TabsTrigger></TabsHighlightItem>))}
           </TabsList></TabsHighlight>
         </header>
         {[["now", Now], ["numbers", Analytics], ["people", People], ["site", Site]].map(([id, Page]) => <TabsContent key={id} value={id} transition={{ duration: 0.15 }} className="pt-8">{tab === id && <Page />}</TabsContent>)}
@@ -56,9 +58,13 @@ function Now() {
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <Spinner />;
   const live = data.rooms.filter((r) => r.live), people = live.reduce((n, r) => n + r.people, 0);
   return <>
-    <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line">{[["People in rooms", people], ["Rooms in use", live.length], ["Accounts", data.users]].map(([label, n]) => (
-      <div key={label} className="bg-panel p-4 sm:p-6"><dd className="wide text-4xl sm:text-5xl font-semibold"><NumberFlow value={n} /></dd><dt className="mt-1 text-sm text-dim">{label}</dt></div>))}</dl>
-    <h1 className="mt-10 text-2xl font-semibold">Open rooms</h1>
+    <dl className="grid grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] gap-3">
+      <Figure label="People in rooms" n={people} big live={people > 0} />
+      {["movie", "music"].map((kind) => <Figure key={kind} label={`${APPS[kind]} rooms`} n={live.filter((r) => r.kind === kind).length} />)}
+      <Figure label="Accounts" n={data.users} />
+    </dl>
+    <section className="glass mt-3 rounded-[28px] p-5 sm:p-7">
+    <h1 className="text-3xl font-light">Open rooms</h1>
     <p className="mt-1 text-dim">You can see that rooms exist, not what happens inside them.</p>
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
     <ul className="mt-4">{data.rooms.map((r) => (
@@ -70,15 +76,23 @@ function Now() {
       </li>))}</ul>
     <Confirm open={Boolean(closing)} onOpenChange={(o) => !o && setClosing(null)} title={`Close “${closing?.name}”?`} action="Close room" onConfirm={async () => { await post(`rooms/${closing.code}/close`); toast.success("Room closed"); load(); }}>Everyone inside is sent out, and the link stops working.</Confirm>
     {!data.rooms.length && <p className="border-t border-line py-8 text-dim">No rooms are open. They show up here as soon as someone starts one.</p>}
+    </section>
   </>;
 }
+
+// One number on its own pane. The largest one glows while somebody is in a room.
+export const Figure = ({ label, n, big, live }) => (
+  <div className={`glass relative flex flex-col-reverse justify-between gap-6 overflow-hidden rounded-[28px] p-5 sm:p-6 ${big ? "max-lg:col-span-2" : ""}`}>
+    <dd style={{ fontVariantNumeric: "normal" }} className={`display ${big ? "text-[#f3d5ff] [text-shadow:0_0_50px_#f0cdff80] text-7xl sm:text-8xl" : "text-5xl sm:text-6xl"}`}><NumberFlow value={n} /></dd>
+    <dt className="flex items-center gap-2.5 text-sm text-dim">{label}{live && <span className="flex items-center gap-1.5 text-ink"><span className="size-2 rounded-full bg-good shadow-[0_0_10px_#3ecf75]" />Live</span>}</dt>
+  </div>);
 
 function People() {
   const [search, setSearch] = useState("");
   const { data, error, load } = useLoad(`users?search=${encodeURIComponent(search)}`), [blocking, setBlocking] = useState(null);
   const set = async (u, blocked) => { await post(`users/${u.id}/block`, { blocked }); toast.success(blocked ? `${u.name} is blocked` : `${u.name} can sign in again`); load(); };
-  return <>
-    <input className="field max-w-sm" type="search" aria-label="Find someone" placeholder="Find by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
+  return <section className="glass rounded-[28px] p-5 sm:p-7">
+    <input className="field !rounded-full max-w-sm" type="search" aria-label="Find someone" placeholder="Find by name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
     <div className="mt-3"><ErrorText>{error}</ErrorText></div>
     <ul className="mt-4">{data?.users.map((u) => (
       <li key={u.id} className="flex items-center gap-4 py-3 border-t border-line">
@@ -89,7 +103,7 @@ function People() {
       </li>))}</ul>
     {data && !data.users.length && <p className="py-6 text-dim">{search ? "Nobody matches that." : "No accounts yet. People appear here once they sign in."}</p>}
     <Confirm open={Boolean(blocking)} onOpenChange={(o) => !o && setBlocking(null)} title={`Block ${blocking?.name}?`} action="Block" onConfirm={() => set(blocking, true)}>{blocking?.email} is signed out, removed from every room, and can’t come back until you unblock them.</Confirm>
-  </>;
+  </section>;
 }
 
 function Site() {
@@ -100,7 +114,7 @@ function Site() {
   const change = (patch) => { setForm({ ...form, ...patch }); };
   const save = async (e) => { e.preventDefault(); setBusy(true); try { setForm(await post("site", form)); toast.success("Saved", { description: "Visitors see it from their next page." }); } catch (err) { toast.error(err.message); } setBusy(false); };
   return (
-    <form onSubmit={save} className="max-w-xl rounded-2xl bg-panel p-5 sm:p-7 space-y-6">
+    <form onSubmit={save} className="glass max-w-xl rounded-[28px] p-5 sm:p-8 space-y-6">
       <Toggle label="Scooch" note="People can open new movie rooms" checked={form.movie} onChange={(movie) => change({ movie })} />
       <Toggle label="OpenGarage" note="People can open new music rooms" checked={form.music} onChange={(music) => change({ music })} />
       <p className="text-sm text-dim">Switching an app off leaves rooms that are already open alone.</p>

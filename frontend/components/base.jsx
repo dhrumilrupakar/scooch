@@ -48,7 +48,7 @@ export const Icon = ({ name, size = 22 }) => (
 
 export const Logo = ({ app = "movies" }) => (
   <a href="/" className="inline-flex items-baseline gap-2 rounded hover:opacity-80 transition-opacity duration-200" aria-label={app === "music" ? "OpenGarage by Scooch, back to start" : "Scooch, back to start"}>
-    {app === "music" ? <><span className="sign text-2xl">OpenGarage</span><span className="text-sm text-dim hidden sm:inline">by Scooch</span></> : <span className="wide font-bold text-[19px]">scooch</span>}</a>);
+    {app === "music" ? <><span className="sign !font-medium text-2xl">OpenGarage</span><span className="text-sm text-dim hidden sm:inline">by Scooch</span></> : <span className="wide font-semibold text-xl">scooch</span>}</a>);
 
 export const Field = ({ label, hint, inputRef, ...props }) => (
   <label className="block">
@@ -77,7 +77,7 @@ export function Menu({ label, trigger, className, triggerClass = "icon-btn !w-au
       <PopoverTrigger className={triggerClass} aria-label={label} title={label}>{trigger}</PopoverTrigger>
       <PopoverPortal container={layer()}>
         <PopoverContent side={side} align={align} sideOffset={10} collisionPadding={10} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }} initial={{ opacity: 0, scale: 0.96 }} exit={{ opacity: 0, scale: 0.98 }}
-          className={cn("z-[70] w-64 max-h-[min(70dvh,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-2xl bg-raised p-1.5 text-ink shadow-[0_16px_48px_#000000b3] outline-none", className)}>
+          className={cn("z-[70] w-64 max-h-[min(70dvh,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) overflow-y-auto glass-deep rounded-3xl p-1.5 text-ink outline-none", className)}>
           {typeof children === "function" ? children(() => setOpen(false)) : children}
         </PopoverContent>
       </PopoverPortal>
@@ -87,7 +87,7 @@ export function Menu({ label, trigger, className, triggerClass = "icon-btn !w-au
 
 export const Options = ({ value, options, onPick }) => options.map(([v, text, note, disabled]) => (
   <button key={String(v)} aria-pressed={v === value} disabled={disabled} onClick={() => onPick(v)}
-    className="flex w-full items-center gap-3 rounded-[10px] px-3 min-h-10 py-1.5 text-left text-sm transition-colors duration-150 enabled:hover:bg-white/10 disabled:opacity-50">
+    className="flex w-full items-center gap-3 rounded-[16px] px-3.5 min-h-10 py-1.5 text-left text-sm transition-colors duration-150 enabled:hover:bg-white/10 disabled:opacity-50">
     <span className="flex-1 min-w-0 break-words">{text}{note && <span className="text-dim"> {note}</span>}</span>
     <span className={v === value ? "text-accent" : "invisible"}><Icon name="check" size={16} /></span>
   </button>));
@@ -97,7 +97,7 @@ export function Toggle({ label, note, checked, onChange }) {
   return (
     <div className="flex items-center gap-4">
       <label htmlFor={id} className="text-sm flex-1 cursor-pointer">{label}{note && <span className="block text-dim">{note}</span>}</label>
-      <SwitchBase id={id} checked={checked} onCheckedChange={onChange} className="flex h-6 w-10 shrink-0 items-center justify-start rounded-full bg-white/22 p-[3px] transition-colors duration-200 data-[state=checked]:justify-end data-[state=checked]:bg-accent">
+      <SwitchBase id={id} checked={checked} onCheckedChange={onChange} className="flex h-6 w-10 shrink-0 items-center justify-start rounded-full bg-white/22 p-[3px] transition-colors duration-200 data-[state=checked]:justify-end data-[state=checked]:[background:var(--flow)]">
         <SwitchThumb className="block h-[18px] w-[18px] rounded-full bg-white" pressedAnimation={{ width: 22 }} /></SwitchBase>
     </div>
   );
@@ -116,8 +116,8 @@ export function Confirm({ open, onOpenChange, title, children, action, cancel = 
   }
   return (
     <AlertDialog open={open} onOpenChange={(v) => { setError(""); onOpenChange(v); }}>
-      <AlertDialogContent className="z-[80] max-w-sm gap-5 rounded-2xl border-0 bg-raised">
-        <AlertDialogHeader className="text-left place-items-start"><AlertDialogTitle className="text-xl text-balance">{title}</AlertDialogTitle>
+      <AlertDialogContent className="z-[80] max-w-sm glass-deep gap-5 rounded-[28px] border-0">
+        <AlertDialogHeader className="text-left place-items-start"><AlertDialogTitle className="text-2xl font-light text-balance">{title}</AlertDialogTitle>
           <AlertDialogDescription className={children ? "text-pretty" : "sr-only"}>{children || title}</AlertDialogDescription></AlertDialogHeader>
         <ErrorText>{error}</ErrorText>
         <AlertDialogFooter className="flex-row justify-end">

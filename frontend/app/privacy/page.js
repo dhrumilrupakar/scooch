@@ -17,10 +17,10 @@ export default function Privacy() {
   return (
     <main data-app="movies" className="min-h-dvh"><div className="mx-auto max-w-3xl px-5 py-8">
       <Logo />
-      <h1 className="mt-10 text-4xl sm:text-5xl font-semibold">Privacy</h1>
+      <h1 className="display mt-16 text-6xl sm:text-8xl">Privacy</h1>
       <p className="mt-4 text-lg text-dim">The short version: what you play and say stays between you and your friends.</p>
       <dl className="mt-10">{PARTS.map(([title, text, links]) => (
-        <div key={title} className="py-6 border-t border-line"><dt className="wide text-lg font-semibold">{title}</dt><dd className="mt-1.5 text-dim leading-relaxed max-w-[65ch]">{text}{links && <span className="mt-2 flex flex-wrap gap-x-5">{links.map(([name, url]) => <a key={url} href={url} className="underline underline-offset-4 hover:text-ink">{name}</a>)}</span>}</dd></div>))}</dl>
+        <div key={title} className="py-6 border-t border-line"><dt className="text-lg font-medium">{title}</dt><dd className="mt-1.5 text-dim leading-relaxed max-w-[65ch]">{text}{links && <span className="mt-2 flex flex-wrap gap-x-5">{links.map(([name, url]) => <a key={url} href={url} className="underline underline-offset-4 hover:text-ink">{name}</a>)}</span>}</dd></div>))}</dl>
     </div></main>
   );
 }

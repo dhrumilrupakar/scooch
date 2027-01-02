@@ -58,9 +58,9 @@ export function SubtitleMenu({ session, captions, isHost, size, onSize }) {
         {tracks.length > 0 && <div className="flex gap-1 px-1.5 pt-2 pb-1" role="group" aria-label="Subtitle size">
           {[[0.75, "Small"], [1, "Medium"], [1.35, "Large"]].map(([value, label]) => (
             <button key={value} aria-pressed={size === value} onClick={() => onSize(value)}
-              className={`flex-1 h-9 rounded-[8px] text-sm font-medium transition-colors duration-150 ${size === value ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}
+              className={`flex-1 h-9 rounded-full text-sm font-medium transition-colors duration-150 ${size === value ? "bg-white/18" : "text-dim hover:text-ink"}`}>{label}</button>))}
         </div>}
-        {isHost && <button className="w-full rounded-[10px] px-3 h-10 text-left text-sm text-dim hover:bg-white/10 hover:text-ink transition-colors duration-150" onClick={() => { picker.current.click(); close(); }}>Add a subtitle file</button>}
+        {isHost && <button className="w-full rounded-[16px] px-3.5 h-10 text-left text-sm text-dim hover:bg-white/10 hover:text-ink transition-colors duration-150" onClick={() => { picker.current.click(); close(); }}>Add a subtitle file</button>}
       </>}
     </Menu>
   </>;
@@ -78,7 +78,7 @@ export function SubtitleLine({ session, captions, size, raised }) {
   }, [session, cues, choice]);
   if (!text) return null;
   return (
-    <div className={`absolute inset-x-0 z-10 flex justify-center px-[5%] text-center pointer-events-none transition-[bottom] duration-300 ${raised ? "bottom-[max(5.5rem,6cqh)]" : "bottom-[5cqh]"}`}>
+    <div className={`absolute inset-x-0 z-10 flex justify-center px-[5%] text-center pointer-events-none transition-[bottom] duration-300 ${raised ? "bottom-[max(6.75rem,6cqh)]" : "bottom-[5cqh]"}`}>
       <p data-subtitle className="whitespace-pre-line text-balance font-semibold leading-[1.25] text-white [text-shadow:0_0_3px_#000,0_1px_4px_#000,0_0_14px_#000a]"
         style={{ fontSize: `calc(clamp(15px, min(3.4cqw, 5.6cqh), 54px) * ${size})` }}>{text}</p>
     </div>

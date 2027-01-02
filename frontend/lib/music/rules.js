@@ -2,11 +2,13 @@
 import { youtubeId } from "./tube";
 
 export const MAX_SONG = 80e6, MAX_SECONDS = 15 * 60, MAX_QUEUE = 60, MAX_PICTURE = 3e6;
-export const SCENES = [["garage", "The garage"], ["tunnel", "Night drive"], ["rain", "Rainy window"], ["aurora", "Northern lights"], ["lava", "Lava lamp"], ["picture", "Your picture"]];
-export const EFFECTS = [["lasers", "Lasers"], ["disco", "Mirror ball"], ["smoke", "Smoke"], ["confetti", "Confetti on drops"]];
+export const SCENES = [["liquid", "Liquid light"], ["garage", "The garage"], ["tunnel", "Night drive"], ["rain", "Rainy window"], ["aurora", "Northern lights"], ["lava", "Lava lamp"], ["picture", "Your picture"]];
+export const EFFECTS = [["drops", "Glowing drops"], ["lasers", "Lasers"], ["disco", "Mirror ball"], ["smoke", "Smoke"], ["confetti", "Confetti on drops"]];
 export const FILTERS = [["none", "None"], ["tape", "Old tape"], ["mirror", "Kaleidoscope"], ["pixels", "Pixels"], ["heat", "Heat map"], ["mono", "Black and white"]];
 // Each set of lights: background, main, second and spark color.
 export const LIGHTS = {
+  ember: ["Ember", ["#140508", "#ff8a45", "#b5265a", "#f3d0ff"]],
+  deep: ["Deep sea", ["#011d1c", "#16c2b4", "#5a4be0", "#f0cdff"]],
   sodium: ["Street lamp", ["#160b05", "#ff8a1f", "#c22e12", "#ffe2a8"]],
   arcade: ["Arcade", ["#0a0620", "#ff2e88", "#2b6bff", "#8dfff2"]],
   lagoon: ["Lagoon", ["#03141a", "#12c7b0", "#1f5fd6", "#d9fff0"]],
@@ -14,7 +16,7 @@ export const LIGHTS = {
   rose: ["Dusk", ["#170812", "#ff6f61", "#8a3ab9", "#ffd9c7"]],
   snow: ["White light", ["#0b0e13", "#dfe9f5", "#6f87a6", "#ffffff"]],
 };
-export const DEFAULT_LOOK = { scene: "garage", lights: "sodium", filter: "none", effects: ["smoke"], picture: null };
+export const DEFAULT_LOOK = { scene: "liquid", lights: "ember", filter: "none", effects: ["drops"], picture: null };
 export const emptyJam = { queue: [], now: null, look: DEFAULT_LOOK, open: false };
 
 const TYPES = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", weba: "audio/webm" };

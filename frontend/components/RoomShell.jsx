@@ -37,9 +37,9 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
   return (
     <div id="room" data-app={app} className={`relative h-dvh flex flex-col overflow-clip ${full ? "!bg-black" : ""}`}>
       {backdrop}
-      <header className={`relative z-40 h-14 shrink-0 items-center gap-2 pl-4 pr-2.5 ${full ? "hidden" : "flex"}`}>
+      <header className={`relative z-40 h-16 shrink-0 items-center gap-2 pl-4 sm:pl-5 pr-3 ${full ? "hidden" : "flex"}`}>
         <div className="flex-1 min-w-0">
-          <h1 className={app === "music" ? "sign text-[1.4rem] !leading-6 truncate" : "text-base leading-5 font-semibold truncate"}>{state.room?.name}</h1>
+          <h1 className={app === "music" ? "sign !font-medium text-[1.4rem] !leading-6 truncate" : "text-base leading-5 font-semibold truncate"}>{state.room?.name}</h1>
           {status}
         </div>
         <button className="hidden sm:flex -space-x-2 rounded-full p-1 transition hover:bg-white/10" aria-label={`${state.people.length} here, show people`} onClick={() => pick("people")}>
@@ -52,18 +52,18 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
       </header>
 
       <Voices session={session} state={state} />
-      {warning && !full && <p role="status" className="relative z-30 shrink-0 mx-3 mb-2 rounded-[10px] bg-raised px-4 py-2.5 text-sm text-warn text-pretty">{warning}</p>}
+      {warning && !full && <p role="status" className="relative z-30 shrink-0 mx-3 mb-2 glass-deep rounded-[18px] px-4.5 py-2.5 text-sm text-warn text-pretty">{warning}</p>}
 
       <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row">
         <main className={`relative z-10 min-w-0 min-h-0 flex flex-col ${full || sheet || !panel ? "flex-1" : "lg:flex-1"}`}>{stage}</main>
         <aside inert={full || !panel} aria-label={last.label} className={`min-h-0 flex flex-col overflow-hidden ease-out duration-300 ${full ? "size-0 flex-none"
           : `lg:flex-none lg:transition-[width] ${panel ? "lg:w-[364px]" : "lg:w-0"} ${sheet
-            ? `max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:h-[72%] max-lg:transition-[transform,visibility] max-lg:rounded-t-2xl max-lg:shadow-[0_-16px_48px_#000000b3] ${panel ? "" : "max-lg:translate-y-full max-lg:invisible"}`
+            ? `max-lg:absolute max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:h-[72%] max-lg:transition-[transform,visibility] max-lg:rounded-t-[28px] ${panel ? "" : "max-lg:translate-y-full max-lg:invisible"}`
             : panel ? "max-lg:flex-1" : "max-lg:h-0"}`}`}>
           {above}
-          <div className={`flex-1 min-h-0 w-full lg:w-[352px] lg:mr-3 flex flex-col overflow-hidden ${sheet ? "max-lg:bg-panel" : ""} bg-panel/80 lg:rounded-2xl`}>
-            <div className="shrink-0 flex items-center h-12 pl-4 pr-1.5">
-              <h2 className={app === "music" ? "sign text-2xl flex-1" : "font-semibold flex-1"}>{last.label}</h2>
+          <div className={`flex-1 min-h-0 w-full lg:w-[352px] lg:mr-3 flex flex-col overflow-hidden ${sheet ? "max-lg:rounded-t-[28px]" : ""} glass-deep lg:rounded-[26px]`}>
+            <div className="shrink-0 flex items-center h-14 pl-5 pr-2">
+              <h2 className={app === "music" ? "sign !font-medium text-2xl flex-1" : "text-lg font-medium flex-1"}>{last.label}</h2>
               <button className="icon-btn" aria-label={`Close ${last.label.toLowerCase()}`} onClick={() => setPanel(null)}><Icon name="close" size={18} /></button>
             </div>
             {last.content}
@@ -71,20 +71,22 @@ export function RoomShell({ app, session, state, full, wide, backdrop, status, w
         </aside>
       </div>
 
-      <footer className={`relative z-40 shrink-0 items-center justify-center gap-1 sm:gap-2 px-1.5 lg:px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] ${full ? "hidden" : "flex"}`}>
+      <footer className={`relative z-40 shrink-0 items-center justify-center gap-1.5 sm:gap-3 px-1.5 lg:px-4 pt-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] ${full ? "hidden" : "flex"}`}>
         <div className="hidden lg:block flex-1" />
+        <div className="dock glass-deep">
         <FaceButtons session={session} faces={state.faces} dock />
         {dockExtras}
-        <Menu label="React" side="top" align="center" triggerClass="dock-btn data-[state=open]:bg-white/25" trigger={<Icon name="smile" />} className="w-auto rounded-full p-1">
+        <Menu label="React" side="top" align="center" triggerClass="dock-btn data-[state=open]:bg-white/20" trigger={<Icon name="smile" />} className="w-auto rounded-full p-1">
           <div className="flex">{REACTIONS.map((e) => <button key={e} disabled={!connected} onClick={() => session.react(e)} aria-label={`React ${e}`}
             className="size-11 text-2xl rounded-full transition duration-200 hover:bg-white/12 hover:scale-110 active:scale-90 disabled:opacity-40">{e}</button>)}</div>
         </Menu>
-        <Hint text={leave.label}><button className="dock-btn max-lg:order-last !bg-[#d9473f] hover:!bg-[#e5584f]" aria-label={leave.label} onClick={() => setLeaving(true)}><Icon name="exit" /></button></Hint>
-        <div className="flex flex-1 justify-end gap-1 sm:gap-2 max-lg:flex-none">
+        <Hint text={leave.label}><button className="dock-btn !bg-[#d8433b] hover:!bg-[#e9564d]" aria-label={leave.label} onClick={() => setLeaving(true)}><Icon name="exit" /></button></Hint>
+        </div>
+        <div className="flex flex-1 justify-end max-lg:flex-none"><div className="dock glass-deep">
           {all.map((p) => (
             <Hint key={p.id} text={p.label}><button className={`dock-btn ${p.id === "people" ? "max-sm:hidden" : ""}`} aria-pressed={panel === p.id} aria-label={p.label} onClick={() => pick(p.id)}><Icon name={p.icon} />
               {p.badge > 0 && <span className={`absolute -right-0.5 -top-0.5 grid min-w-5 h-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${p.fresh ? "bg-accent text-black" : "bg-raised text-ink"}`}><NumberFlow value={p.badge} /></span>}</button></Hint>))}
-        </div>
+        </div></div>
       </footer>
 
       {children}
@@ -122,7 +124,7 @@ export function Invite({ code }) {
     try { await navigator.clipboard.writeText(url); toast.success("Invite link copied", { description: `Paste it to your friends, or give them the code ${code}.` }); }
     catch { toast("Copy this link", { description: url, duration: 20000 }); }
   }
-  return <button onClick={share} className="btn-main !h-10 !px-4 text-sm"><Icon name="link" size={18} />Invite</button>;
+  return <button onClick={share} className="btn-main !h-10 !px-4.5 text-sm"><Icon name="link" size={18} />Invite</button>;
 }
 
 export function LockToggle({ session, state }) {

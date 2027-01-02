@@ -50,17 +50,17 @@ export function YouTubeBrowser({ session, clientId, onClose }) {
         </div>
       ) : <>
         <form className="shrink-0 flex gap-1.5 p-3" onSubmit={(e) => { e.preventDefault(); if (words.trim()) show({ id: "search", title: `“${words.trim()}”` }, () => search(words.trim())); }}>
-          <input className="field !text-sm" type="search" aria-label="Search YouTube" placeholder="Search YouTube" value={words} onChange={(e) => setWords(e.target.value)} />
+          <input className="field !rounded-full !text-sm" type="search" aria-label="Search YouTube" placeholder="Search YouTube" value={words} onChange={(e) => setWords(e.target.value)} />
           <button className="btn-quiet !px-3.5 text-sm" disabled={!words.trim()}>Search</button>
         </form>
         <div className="px-4 empty:hidden"><ErrorText>{error}</ErrorText></div>
         <ul className="flex-1 min-h-0 overflow-y-auto px-2 pb-4">
           {!list && <li className="p-3"><Spinner /></li>}
           {list && !place && [LIKED, ...list.items].map((p) => (
-            <li key={p.id}><button className="w-full flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left hover:bg-white/8" onClick={() => open(p)}>
+            <li key={p.id}><button className="w-full flex items-center gap-3 rounded-[16px] px-2 py-1.5 text-left hover:bg-white/8" onClick={() => open(p)}>
               <Thumb url={p.image} /><span className="min-w-0"><span className="block truncate font-medium">{p.title}</span>{p.count != null && <span className="block text-sm text-dim">{p.count} {p.count === 1 ? "video" : "videos"}</span>}</span></button></li>))}
           {list && place && list.items.map((v, i) => (
-            <li key={`${v.video}-${i}`} className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 hover:bg-white/8">
+            <li key={`${v.video}-${i}`} className="flex items-center gap-3 rounded-[16px] px-2 py-1.5 hover:bg-white/8">
               <Thumb url={v.image} />
               <div className="flex-1 min-w-0"><p className="truncate font-medium" title={v.title}>{v.title}</p><p className="truncate text-sm text-dim">{v.artist}</p></div>
               <button className="icon-btn !bg-white/8 hover:!bg-white/16" aria-label={`Add ${v.title}`} disabled={Boolean(added[v.video])} onClick={() => add(v)}><Icon name={added[v.video] === "done" ? "check" : "plus"} size={18} /></button>
@@ -73,4 +73,4 @@ export function YouTubeBrowser({ session, clientId, onClose }) {
   );
 }
 // eslint-disable-next-line @next/next/no-img-element
-const Thumb = ({ url }) => url ? <img src={url} alt="" className="shrink-0 w-16 aspect-video object-cover rounded-[3px] bg-white/8" /> : <span className="shrink-0 w-16 aspect-video grid place-items-center rounded-[3px] bg-white/8 text-dim"><Icon name="play" size={16} /></span>;
+const Thumb = ({ url }) => url ? <img src={url} alt="" className="shrink-0 w-16 aspect-video object-cover rounded-[8px] bg-white/8" /> : <span className="shrink-0 w-16 aspect-video grid place-items-center rounded-[8px] bg-white/8 text-dim"><Icon name="play" size={16} /></span>;

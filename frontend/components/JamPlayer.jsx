@@ -19,7 +19,7 @@ export function NowPlaying({ session, state, mayRun, onAdd }) {
           <motion.div key={now.song.id} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="flex items-end gap-4 sm:gap-5">
             <Cover url={covers[now.song.id]} title={now.song.title} className="size-16 sm:size-24 text-3xl sm:text-5xl" />
             <div className="min-w-0 flex-1">
-              <h2 className="sign text-[2.100rem] sm:text-6xl line-clamp-2 sm:line-clamp-1 break-words" title={now.song.title}>{now.song.title}</h2>
+              <h2 className="sign text-[2.3rem] sm:text-7xl pb-1 line-clamp-2 sm:line-clamp-1 break-words" title={now.song.title}>{now.song.title}</h2>
               <p className="truncate text-sm sm:text-base text-white/80" role="status">{status ?? [now.song.artist, `from ${now.song.byName}`].filter(Boolean).join(", ")}</p>
             </div>
           </motion.div>
@@ -27,13 +27,13 @@ export function NowPlaying({ session, state, mayRun, onAdd }) {
         <Seek music={music} now={now} disabled={!mayRun || now.waiting || !now.song.seconds} onSeek={(to) => session.act({ do: "seek", to })} />
       </> : (
         <div className="flex flex-wrap items-end justify-between gap-4 pb-3">
-          <div><h2 className="sign text-5xl sm:text-6xl">The garage is quiet</h2><p className="text-white/80 mt-1">Add a song and it starts right away.</p></div>
-          <button className="btn-main !h-12 !px-6" onClick={onAdd}><Icon name="plus" size={18} />Add songs</button>
+          <div><h2 className="display text-5xl sm:text-7xl">The garage is quiet</h2><p className="text-white/80 mt-1">Add a song and it starts right away.</p></div>
+          <button className="btn-main !h-13 !px-7" onClick={onAdd}><Icon name="plus" size={18} />Add songs</button>
         </div>
       )}
       <div className={`flex items-center gap-1.5 mt-1 ${now ? "" : "hidden"}`}>
         {run && <>
-          <button className="grid size-12 place-items-center rounded-full bg-ink text-bg transition duration-200 hover:opacity-88 active:scale-90 disabled:opacity-40" aria-label={now.playing ? "Pause" : "Play"} disabled={now.waiting} onClick={() => session.act({ do: now.playing ? "pause" : "play" })}><Icon name={now.playing || now.waiting ? "pause" : "play"} size={26} /></button>
+          <button className="btn-main !size-13 !p-0 active:!scale-90 disabled:opacity-40" aria-label={now.playing ? "Pause" : "Play"} disabled={now.waiting} onClick={() => session.act({ do: now.playing ? "pause" : "play" })}><Icon name={now.playing || now.waiting ? "pause" : "play"} size={26} /></button>
           <button className="icon-btn !size-11" aria-label="Skip" title="Skip" onClick={() => session.act({ do: "skip" })}><Icon name="next" size={24} /></button></>}
         <button className="icon-btn !size-11" aria-label={volume ? "Mute" : "Unmute"} onClick={() => { if (volume) loud.current = volume; music.setVolume(volume ? 0 : loud.current || 0.8); }}><Icon name={volume ? "volume" : "muted"} /></button>
         <Slider aria-label="Volume" min={0} max={1} step={0.02} value={[volume]} onValueChange={([v]) => music.setVolume(v)} className="w-24 sm:w-32 h-11" />
@@ -46,8 +46,8 @@ export function NowPlaying({ session, state, mayRun, onAdd }) {
 
 export const Cover = ({ url, title, className }) => url
   // eslint-disable-next-line @next/next/no-img-element
-  ? <img src={url} alt="" className={`shrink-0 rounded-[6px] object-cover shadow-[0_8px_30px_#00000080] ${className}`} />
-  : <span aria-hidden="true" className={`sign shrink-0 grid place-items-center rounded-[6px] bg-white/14 ${className}`}>{[...title][0]?.toUpperCase()}</span>;
+  ? <img src={url} alt="" className={`shrink-0 rounded-[14px] object-cover shadow-[0_8px_30px_#00000080] ${className}`} />
+  : <span aria-hidden="true" className={`sign shrink-0 grid place-items-center rounded-[14px] glass ${className}`}>{[...title][0]?.toUpperCase()}</span>;
 
 function Seek({ music, now, disabled, onSeek }) {
   const root = useRef(null), input = useRef(null), clock = useRef(null), drag = useRef(null), length = now.song.seconds || 0;
@@ -92,6 +92,6 @@ function TapBeat({ session, now }) {
     const gap = (list[list.length - 1] - list[0]) / (list.length - 1);
     session.act({ do: "tap", tap: { bpm: 60_000 / gap, at: session.music.target() } });
   };
-  return <button className="btn-quiet text-sm backdrop-blur" onPointerDown={tap} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !e.repeat && tap()}>
+  return <button className="btn-quiet text-sm backdrop-blur-xl" onPointerDown={tap} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && !e.repeat && tap()}>
     {count > 0 && count < 4 ? `Keep tapping, ${4 - count} more` : now.song.tap ? `${Math.round(now.song.tap.bpm)} BPM, tap to fix` : "Tap the beat"}</button>;
 }

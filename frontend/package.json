@@ -9,7 +9,6 @@
     "start": "next start"
   },
   "dependencies": {
-    "@fontsource-variable/big-shoulders": "^6.0.4",
     "@fontsource-variable/mona-sans": "^6.0.2",
     "@mediabunny/ac3": "^1.66.8",
     "@mediapipe/selfie_segmentation": "^0.1.1675465747",

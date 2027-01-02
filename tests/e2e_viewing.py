@@ -170,7 +170,7 @@ async def main():
         await asyncio.sleep(3)
         opened = await menu(phone, "Subtitles")
         await asyncio.sleep(.5)
-        fits = await opened.evaluate("m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 56 && document.documentElement.scrollWidth <= innerWidth; }")
+        fits = await opened.evaluate("m => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }")
         if SHOTS:
             await phone.screenshot(path=f"{SHOTS}/viewing-phone.png")
         check("menus fit on a phone", fits)

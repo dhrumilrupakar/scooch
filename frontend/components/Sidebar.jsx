@@ -12,7 +12,7 @@ export function People({ session, state, isHost }) {
         const connected = p.role === "host" || (isHost ? peer?.status === "connected" : p.status === "connected");
         const speaking = state.faces.speaking.includes(p.id);
         return (
-          <li key={p.id} className="flex items-center gap-3 rounded-[10px] px-2 py-2">
+          <li key={p.id} className="flex items-center gap-3 rounded-[16px] px-2 py-2">
             <Initial name={p.name} className={`size-10 transition-shadow ${speaking ? "shadow-[0_0_0_2px_var(--accent-color)]" : ""}`} />
             <div className="flex-1 min-w-0">
               <p className="truncate font-medium">{p.name}{me && <span className="font-normal text-dim"> (you)</span>}</p>
@@ -34,7 +34,7 @@ export function Chat({ session, state, isHost, connected }) {
   useEffect(() => { if (stick.current) list.current.scrollTop = list.current.scrollHeight; }, [state.chat]);
   const send = (e) => { e.preventDefault(); if (text.trim() && connected) { stick.current = true; session.sendChat(text); setText(""); } };
   return <>
-    <div ref={list} role="log" aria-label="Chat" tabIndex={0} className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 space-y-3"
+    <div ref={list} role="log" aria-label="Chat" tabIndex={0} className="flex-1 min-h-0 overflow-y-auto px-5 pb-4 space-y-3"
       onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
       {!state.chat.length && <p className="text-dim text-pretty">Say hello. Messages disappear when the room closes.</p>}
       {state.chat.map((m, i) => {
@@ -56,7 +56,7 @@ export function Chat({ session, state, isHost, connected }) {
     </div>
     <div className="shrink-0 px-3 pb-3">
       <form onSubmit={send} className="relative">
-        <input className="field !pr-12" aria-label="Message" placeholder={connected ? "Say something" : "Chat returns when you're connected"} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+        <input className="field !rounded-full !pr-12" aria-label="Message" placeholder={connected ? "Say something" : "Chat returns when you're connected"} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
         <button className="icon-btn absolute right-0.5 top-0.5 disabled:opacity-30" aria-label="Send" disabled={!connected || !text.trim()}><Icon name="send" size={20} /></button>
       </form>
     </div>

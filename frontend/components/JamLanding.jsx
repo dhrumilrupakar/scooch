@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { handOver } from "@/lib/handoff";
 import { loadName, saveName, saveSeat } from "@/lib/identity";
 import { ACCEPT_SONGS, songType } from "@/lib/music/rules";
-import { GarageDoor } from "./Places";
+import { Light } from "./Light";
 import VariableProximity from "./react-bits/VariableProximity";
 import { JoinByCode } from "./JoinByCode";
 import { AccountMenu } from "./SignIn";
@@ -44,27 +44,27 @@ export default function JamLanding() {
     <div className="relative min-h-dvh flex flex-col overflow-clip"
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files); }}>
-      <GarageDoor open={busy || dragging || songs.length > 0} />
-      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/70 sm:via-bg/45 to-bg/30 sm:to-transparent" />
-      <header className="relative z-20 h-20 px-5 sm:px-8 flex items-center justify-between gap-4"><Logo app="music" /><div className="flex items-center gap-3"><div className="hidden sm:block"><JoinByCode /></div><AccountMenu /></div></header>
-      <main className="relative flex-1 flex flex-col justify-end mx-auto w-full max-w-7xl px-5 sm:px-8 pb-10 pt-32">
-        <h1 className="sign text-[clamp(3.500rem,10vw,8.500rem)] !leading-[0.9] max-w-[9ch]">
-          <VariableProximity label={dragging ? "Drop them here." : "Pull up. Press play."} className="sign !leading-[0.9]" fromFontVariationSettings="'wght' 850" toFontVariationSettings="'wght' 300" radius={170} falloff="gaussian" />
+      <Light app="music" glow={busy || dragging || songs.length ? 1.35 : 1} className="[mask-image:linear-gradient(#000_78%,transparent)]" />
+      <div className="absolute inset-0 shade [--at:10%_58%] pointer-events-none" />
+      <header className="relative z-20 h-20 mx-auto w-full max-w-[86rem] px-5 sm:px-10 flex items-center justify-between gap-4"><Logo app="music" /><div className="flex items-center gap-3"><div className="hidden sm:block"><JoinByCode /></div><AccountMenu /></div></header>
+      <main className="relative flex-1 flex flex-col justify-center mx-auto w-full max-w-[86rem] px-5 sm:px-10 pb-12 pt-6">
+        <h1 className="display text-[clamp(4.25rem,13vw,11.5rem)] !leading-[0.86] max-w-[3.8em]">
+          <VariableProximity label={dragging ? "Drop them here." : "Pull up. Press play."} className="display !leading-[0.86]" fromFontVariationSettings="'wght' 300, 'wdth' 84" toFontVariationSettings="'wght' 800, 'wdth' 84" radius={200} falloff="gaussian" />
         </h1>
-        <p className="mt-5 text-lg text-ink/85 max-w-[46ch] text-pretty">Open a room and send the link. Everyone adds songs from their own phone or laptop, you all hear the same moment, and the lights follow it.</p>
-        <form onSubmit={submit} aria-label="Your room" className="mt-8 max-w-3xl rounded-2xl bg-panel/85 backdrop-blur-xl p-4 sm:p-5">
+        <p className="mt-7 text-lg sm:text-xl text-ink/85 max-w-[44ch] text-pretty">Open a room and send the link. Everyone adds songs from their own phone or laptop, you all hear the same moment, and the lights follow it.</p>
+        <form onSubmit={submit} aria-label="Your room" data-lens="" className="pane mt-9 max-w-4xl overflow-hidden rounded-[32px]"><div className="bg-black/55 p-5 sm:p-7">
           <div className="grid sm:grid-cols-3 gap-4">
             <Field label="Your name" required maxLength={32} autoComplete="nickname" {...bind("display_name")} />
             <Field label="Room name" hint="optional" maxLength={60} placeholder="Sunday garage" {...bind("name")} />
             <Field label="Password" hint="optional" type="password" maxLength={128} autoComplete="new-password" {...bind("password")} />
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button className="btn-main !h-12 !px-6 w-full sm:w-auto" disabled={busy}>{busy ? "Opening…" : "Open the garage"}</button>
-            <button type="button" className="btn-quiet !h-12 w-full sm:w-auto" onClick={() => picker.current.click()}>{songs.length ? `${songs.length} ${songs.length === 1 ? "song" : "songs"} ready, add more` : "Bring songs from this device"}</button>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button className="btn-main !h-13 !px-7 w-full sm:w-auto" disabled={busy}>{busy ? "Opening…" : "Open the garage"}</button>
+            <button type="button" className="btn-quiet !h-13 w-full sm:w-auto" onClick={() => picker.current.click()}>{songs.length ? `${songs.length} ${songs.length === 1 ? "song" : "songs"} ready, add more` : "Bring songs from this device"}</button>
             <ErrorText>{error}</ErrorText>
           </div>
           <input ref={picker} type="file" multiple accept={ACCEPT_SONGS} className="hidden" aria-label="Choose songs" onChange={(e) => { choose(e.target.files); e.target.value = ""; }} />
-        </form>
+        </div></form>
       </main>
     </div>
   );
