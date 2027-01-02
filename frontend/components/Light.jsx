@@ -11,5 +11,5 @@ export function Light({ app = "movies", split = false, near = 0, glow = 1, class
     return () => liquid.stop();
   }, []);
   // Without WebGL the gradient underneath stands in.
-  return <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full pointer-events-none ${className}`} style={{ background: split ? "linear-gradient(110deg, #06403d, #0b0810 50%, #5a1f0c)" : app === "music" ? "linear-gradient(150deg, #0b0406 30%, #6b260f)" : "linear-gradient(150deg, #030a0a 30%, #0a514c)" }} />;
+  return <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full pointer-events-none ${className}`} style={{ background: split ? "linear-gradient(110deg, #0a2026, #070808 50%, #24130b)" : app === "music" ? "linear-gradient(150deg, #090605 30%, #2b170d)" : "linear-gradient(150deg, #050809 30%, #0d282e)" }} />;
 }
