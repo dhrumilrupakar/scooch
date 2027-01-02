@@ -1,8 +1,13 @@
-# Scooch
+# Scooch and OpenGarage
 
 **Live at [scooch-alpha.vercel.app](https://scooch-alpha.vercel.app)**
 
-Play a video from your own laptop and watch it together with friends. The file is never uploaded: picture and sound go from your browser to theirs over WebRTC.
+Two ways to spend an evening with friends, on one website:
+
+- **Scooch** (`/movies`): play a film from your own laptop and watch it together.
+- **OpenGarage** (`/music`): everyone queues songs from their own device, you all hear the same moment, and the room's lights, backgrounds and cameras move with the music.
+
+Nothing is uploaded. Films, songs, cameras and chat go from browser to browser over WebRTC.
 
 ## Run it on your computer
 
@@ -42,6 +47,16 @@ Some networks (offices, schools, many mobile carriers) refuse direct connections
 
 In the Cloudflare dashboard, create a TURN key under **Realtime**, then set `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_API_TOKEN` in Vercel. As of January 2027 the first 1,000 GB each month is free; an hour of 1080p for one relayed viewer is roughly 3.5 GB. Any other TURN server works through `TURN_URLS`, `TURN_USERNAME` and `TURN_CREDENTIAL`.
 
+### Turn on login
+
+Without this the site is open to anyone with the address. Login uses Google and Yahoo accounts only, and refuses accounts built on addresses from elsewhere, throwaway ones included.
+
+1. **Google:** in the Google Cloud console create a project, fill in the consent screen (scopes `openid`, `email`, `profile`) and publish it, then create an OAuth client of type *Web application* with the redirect address `https://YOUR-SITE/api/auth/google/callback`.
+2. **Yahoo (optional):** create an app at developer.yahoo.com with the OpenID Connect permissions *Email* and *Profile*, and the redirect address `https://YOUR-SITE/api/auth/yahoo/callback`.
+3. In Vercel, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and the `YAHOO_` pair), then redeploy.
+
+Set `ADMIN_EMAILS` to your own address to open `/admin`: open rooms, accounts, switching an app off, a notice for everyone, and analytics. Admins can close rooms and block accounts. They can't see or hear what happens in a room.
+
 ## Good to know when hosting
 
 - **Use Chrome or Edge on a computer.** Safari can't capture a playing file. Firefox is untested for hosting.
@@ -63,6 +78,14 @@ Everyone can turn on a camera or microphone from the top of the room. Both start
 
 Headphones are best. Browsers filter the film's sound out of your microphone, but not perfectly when the speakers are loud.
 
+## OpenGarage
+
+- **Songs:** MP3, M4A, FLAC, WAV and OGG, up to 15 minutes and 80 MB. The file itself travels to each person in full quality, so the host's connection is busy for seconds, not for the whole song. Queued songs are kept in the browser's storage and removed once played.
+- **Timing:** each browser measures how far its clock is from the host's, decodes the whole song, and corrects small differences by playing up to 0.6% faster or slower. In tests three devices on one computer stayed within 10 ms.
+- **YouTube:** plays in YouTube's own player, which has to stay visible. Its sound can't be analysed, so somebody taps the beat.
+- **Lights:** every song is analysed once for beats, loudness and drops (`beats.worker.js`), and the room is drawn by a shader (`shaders.js`). *Calm lights* keeps the color and removes the flashing; it starts on for people whose system asks for reduced motion.
+- **Cameras:** looks and backgrounds are added on your own device before anything is sent. The background model is served by this site.
+
 ## How it works
 
 ```
@@ -83,8 +106,10 @@ file > <video> > captureStream ====== WebRTC ======> <video>
 |---|---|
 | `backend/main.py` | API routes and access rules |
 | `backend/db.py` | Postgres, or SQLite on your computer |
-| `frontend/lib/host.js` | File capture, one connection per viewer, chat relay |
-| `frontend/lib/viewer.js` | Receiving, buffering, reconnecting |
+| `backend/auth.py`, `backend/admin.py` | Sign-in, and what admins can do |
+| `frontend/lib/hub.js`, `frontend/lib/guest.js` | Connections, chat and reconnecting, shared by both apps |
+| `frontend/lib/host.js`, `frontend/lib/viewer.js` | Films: capture and sending, receiving and buffering |
+| `frontend/lib/music/` | Music: queue, song transfer, timing, beats, lights, camera looks |
 | `frontend/lib/rtc.js` | Quality levels, stereo sound, codec choice, statistics |
 | `frontend/lib/sound.js` | Surround mixing, voice boost, audio track switching |
 | `frontend/lib/subtitles.worker.js` | Finds subtitles inside MP4 and MKV files |
@@ -97,7 +122,9 @@ From this folder:
 
 ```bash
 pip install pytest httpx playwright
-pytest tests/test_api.py
+pytest tests/test_api.py tests/test_auth.py
+python tests/e2e_music.py  # OpenGarage: what each person hears is recorded and compared
+python tests/e2e_site.py   # login, admin, YouTube; run tests/fake_login.py as the API for this one
 python tests/e2e_viewing.py  # sound, subtitles, picture shape; also needs mkvmerge
 python tests/e2e_faces.py  # cameras and microphones, with simulated devices
 python tests/e2e.py        # streams real video between browsers; needs both servers, Chrome and FFmpeg
@@ -107,4 +134,4 @@ Set `CHROME` to your Chrome's path if Playwright doesn't find it.
 
 ## License
 
-MIT. Uses [Mediabunny](https://mediabunny.dev) (MPL-2.0) to read audio tracks; its Dolby decoder is built from FFmpeg.
+MIT. Uses [Mediabunny](https://mediabunny.dev) (MPL-2.0) to read audio tracks; its Dolby decoder is built from FFmpeg. Camera backgrounds use [MediaPipe](https://github.com/google-ai-edge/mediapipe) Selfie Segmentation (Apache-2.0).

@@ -1,5 +1,5 @@
 import JamLanding from "@/components/JamLanding";
-import { SignedIn } from "@/components/SignIn";
+import { OpenApp, SignedIn, SiteNotice } from "@/components/SignIn";
 
 export const metadata = { title: "OpenGarage | Play music together" };
 
@@ -13,7 +13,8 @@ const NOTES = [
 ];
 
 export default function Music() {
-  return <SignedIn>
+  return <SignedIn><OpenApp kind="music">
+    <SiteNotice />
     <JamLanding />
     <section className="bg-[#0d0704] px-5 sm:px-8 pb-24 pt-10"><dl className="mx-auto max-w-6xl">
       {NOTES.map(([title, text]) => (
@@ -21,5 +22,5 @@ export default function Music() {
           <dt className="sign text-2xl">{title}</dt><dd className="text-white/70 max-w-[65ch] leading-relaxed text-pretty">{text}</dd>
         </div>))}
     </dl></section>
-  </SignedIn>;
+  </OpenApp></SignedIn>;
 }

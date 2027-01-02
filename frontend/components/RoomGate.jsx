@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { HostSession } from "@/lib/host";
 import { JamGuest } from "@/lib/music/guest";
@@ -58,6 +59,7 @@ function Gate({ code }) {
 }
 
 function JoinForm({ code, onSeat }) {
+  const { user } = useAccount();
   const [info, setInfo] = useState(null);
   const [failure, setFailure] = useState(null);
   const [name, setName] = useState("");
@@ -66,7 +68,7 @@ function JoinForm({ code, onSeat }) {
   const [busy, setBusy] = useState(false);
 
   const load = () => { setFailure(null); api(`/rooms/${encodeURIComponent(code)}`).then(setInfo, setFailure); };
-  useEffect(() => { setName(loadName()); load(); }, [code]); // eslint-disable-line
+  useEffect(() => { setName(loadName() || user?.name || ""); load(); }, [code]); // eslint-disable-line
 
   async function submit(e) {
     e.preventDefault();

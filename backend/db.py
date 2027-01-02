@@ -42,8 +42,15 @@ UPDATES = [
      """CREATE TABLE wp_sessions (
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL)""",
      "CREATE INDEX wp_sessions_user ON wp_sessions (user_id)"],
+    ["ALTER TABLE wp_users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0",
+     "ALTER TABLE wp_people ADD COLUMN user_id TEXT",
+     # Totals by the hour. Nothing here says who did what.
+     """CREATE TABLE wp_stats (
+        hour TEXT NOT NULL, event TEXT NOT NULL, kind TEXT NOT NULL, n DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (hour, event, kind))""",
+     "CREATE TABLE wp_site (key TEXT PRIMARY KEY, value TEXT NOT NULL)"],
 ]
-NEW_TABLES = {1: ["wp_users", "wp_sessions"]}
+NEW_TABLES = {1: ["wp_users", "wp_sessions"], 2: ["wp_stats", "wp_site"]}
 
 
 class NotConfigured(Exception):
@@ -79,6 +86,11 @@ class Tx:
     def lock_room(self, code: str) -> dict | None:
         suffix = " FOR UPDATE" if self.postgres else ""
         return self.one("SELECT * FROM wp_rooms WHERE code = ?" + suffix, code)
+
+    def count(self, event: str, kind: str = "", n: float = 1) -> None:
+        self.run("""INSERT INTO wp_stats (hour, event, kind, n) VALUES (?, ?, ?, ?)
+                    ON CONFLICT (hour, event, kind) DO UPDATE SET n = wp_stats.n + excluded.n""",
+                 time.strftime("%Y-%m-%dT%H", time.gmtime()), event, kind, n)
 
     def _sql(self, sql: str) -> str:
         return sql.replace("?", "%s") if self.postgres else sql

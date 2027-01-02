@@ -89,7 +89,7 @@ def unb64(text: str) -> bytes:
 def find_user(tx: Tx, token: str | None) -> dict | None:
     if not token:
         return None
-    return tx.one("""SELECT u.id, u.name, u.email, u.provider FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
+    return tx.one("""SELECT u.id, u.name, u.email, u.provider, u.blocked FROM wp_sessions s JOIN wp_users u ON u.id = s.user_id
                      WHERE s.token_hash = ? AND s.expires_at > ?""", sha(token), time.time())
 
 
@@ -101,7 +101,15 @@ def signed_in(scooch_session: Annotated[str | None, Cookie()] = None) -> dict | 
         user = find_user(tx, scooch_session)
     if not user:
         raise HTTPException(401, "Sign in to continue.")
+    if user["blocked"]:
+        raise HTTPException(403, "This account has been blocked.")
     return user
+
+
+def is_admin(user: dict | None) -> bool:
+    """Admins are named in the site's own settings. Both providers vouch for the address they sign in."""
+    allowed = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+    return bool(user) and not user["blocked"] and user["email"] in allowed
 
 
 SignedIn = Annotated[dict | None, Depends(signed_in)]
@@ -117,12 +125,17 @@ def same_site(sec_fetch_site: Annotated[str | None, Header()] = None):
 @router.get("/me")
 def me(scooch_session: Annotated[str | None, Cookie()] = None):
     providers = [{"id": p, "label": PROVIDERS[p]["label"]} for p in enabled()]
-    user = None
-    if providers and scooch_session:
-        with db.tx() as tx:
-            user = find_user(tx, scooch_session)
-    return {"required": bool(providers), "providers": providers,
-            "user": user and {k: user[k] for k in ("name", "email", "provider")}}
+    with db.tx() as tx:
+        user = find_user(tx, scooch_session) if providers else None
+        site = read_site(tx)
+    return {"required": bool(providers), "providers": providers, "site": site,
+            "user": user and {**{k: user[k] for k in ("name", "email", "provider")}, "admin": is_admin(user)}}
+
+
+def read_site(tx: Tx) -> dict:
+    """What an admin has switched: each app on or off, and a notice for everyone."""
+    saved = {r["key"]: r["value"] for r in tx.all("SELECT key, value FROM wp_site")}
+    return {"movie": saved.get("movie") != "off", "music": saved.get("music") != "off", "notice": saved.get("notice", "")}
 
 
 @router.get("/{provider}/start")
@@ -168,6 +181,11 @@ def callback(provider: str, code: str = "", state: str = "", error: str = "",
     name = " ".join(str(claims.get("given_name") or claims.get("name") or email.split("@")[0]).split())[:32]
     token, now = secrets.token_urlsafe(32), time.time()
     with db.tx() as tx:
+        known = tx.one("SELECT blocked FROM wp_users WHERE provider = ? AND subject = ?", provider, str(claims["sub"]))
+        if known and known["blocked"]:
+            return back(path, "blocked")
+        if not known:
+            tx.count("signup")
         user = tx.one("""INSERT INTO wp_users (id, provider, subject, email, name, created_at, last_login)
                          VALUES (?, ?, ?, ?, ?, ?, ?)
                          ON CONFLICT (provider, subject) DO UPDATE SET
@@ -192,8 +210,9 @@ def logout(scooch_session: Annotated[str | None, Cookie()] = None):
 
 @router.delete("/me", dependencies=[Depends(same_site)])
 def delete_account(user: SignedIn):
-    if user:
+    if user:  # a blocked account can't get here, so deleting it is no way around the block
         with db.tx() as tx:
+            tx.run("UPDATE wp_people SET user_id = NULL WHERE user_id = ?", user["id"])
             tx.run("DELETE FROM wp_sessions WHERE user_id = ?", user["id"])
             tx.run("DELETE FROM wp_users WHERE id = ?", user["id"])
     return signed_out()

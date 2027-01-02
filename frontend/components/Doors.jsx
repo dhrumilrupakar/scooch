@@ -6,7 +6,7 @@ import { Lights } from "@/lib/music/lights";
 import { quiet } from "@/lib/music/pulse";
 import { DEFAULT_LOOK } from "@/lib/music/rules";
 import { JoinByCode } from "./JoinByCode";
-import { AccountMenu } from "./SignIn";
+import { AccountMenu, SiteNotice } from "./SignIn";
 import { Glow } from "./ui";
 
 // Two rooms side by side. Whichever you lean towards wakes up: the screen brightens, the garage door rolls up.
@@ -16,6 +16,7 @@ export default function Doors() {
   const lean = (which) => ({ onPointerEnter: () => setNear(which), onPointerLeave: () => setNear(null), onFocus: () => setNear(which), onBlur: () => setNear(null) });
   return (
     <div className="min-h-dvh flex flex-col">
+      <SiteNotice />
       <header className="relative z-20 h-16 shrink-0 px-4 sm:px-6 flex items-center justify-between gap-4">
         <p className="wide font-bold text-[17px]">scooch <span className="font-normal text-dim hidden sm:inline">movies and music, together</span></p>
         <div className="flex items-center gap-2"><JoinByCode /><AccountMenu /></div>

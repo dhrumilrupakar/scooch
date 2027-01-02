@@ -20,13 +20,15 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+import admin
 import auth
-from auth import SignedIn
+from auth import SignedIn, read_site
 from db import NotConfigured, Tx, database_url, db
 
 log = logging.getLogger("scooch")
 app = FastAPI(title="Scooch API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(auth.router)
+app.include_router(admin.router)
 
 CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/i/l
 CODE_LENGTH = 8
@@ -120,14 +122,18 @@ def live_room(tx: Tx, code: str, lock: bool = False) -> dict:
     return room
 
 
-def add_person(tx: Tx, code: str, name: str, role: str) -> tuple[str, str]:
+def add_person(tx: Tx, code: str, name: str, role: str, user: dict | None) -> tuple[str, str]:
     person_id, token, now = uuid.uuid4().hex, secrets.token_urlsafe(32), time.time()
-    tx.run("INSERT INTO wp_people VALUES (?, ?, ?, ?, ?, ?, ?)",
-           person_id, code, name, role, sha(token), now, now)
+    tx.run("""INSERT INTO wp_people (id, room_code, name, role, token_hash, joined_at, last_seen, user_id)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", person_id, code, name, role, sha(token), now, now, user and user["id"])
     return person_id, token
 
 
 def delete_room(tx: Tx, code: str) -> None:
+    room = tx.one("""SELECT r.kind, r.created_at, p.last_seen FROM wp_rooms r JOIN wp_people p ON p.id = r.host_id
+                     WHERE r.code = ?""", code)
+    if room:
+        tx.count("minutes", room["kind"], max(0, room["last_seen"] - room["created_at"]) / 60)
     for table in ("wp_signals", "wp_people"):
         tx.run(f"DELETE FROM {table} WHERE room_code = ?", code)
     tx.run("DELETE FROM wp_rooms WHERE code = ?", code)
@@ -191,14 +197,17 @@ def create_room(body: CreateRoom, request: Request, user: SignedIn):
     now = time.time()
     password = hash_password(body.password) if body.password else None
     with db.tx() as tx:
+        if not read_site(tx)[body.kind]:
+            raise HTTPException(503, f"{'Scooch' if body.kind == 'movie' else 'OpenGarage'} is switched off for now. Try again later.")
         for old in tx.all("SELECT code FROM wp_rooms WHERE expires_at < ? LIMIT 50", now):
             delete_room(tx, old["code"])
         tx.run("DELETE FROM wp_limits WHERE window_start < ?", now - 3600)
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
-        host_id, token = add_person(tx, code, body.display_name, "host")
+        host_id, token = add_person(tx, code, body.display_name, "host", user)
         tx.run("""INSERT INTO wp_rooms (code, name, password_hash, max_viewers, locked, host_id, created_at, expires_at, kind)
                   VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)""",
                code, body.name, password, body.max_viewers, host_id, now, now + ROOM_TTL, body.kind)
+        tx.count("room", body.kind)
     return {"code": code, "id": host_id, "token": token, "role": "host", "name": body.display_name, "kind": body.kind}
 
 
@@ -213,7 +222,7 @@ def room_info(code: str):
 
 
 @app.post("/api/rooms/{code}/join", status_code=201)
-def join_room(code: str, body: JoinRoom, request: Request, _: SignedIn):
+def join_room(code: str, body: JoinRoom, request: Request, user: SignedIn):
     limit(f"join:{client_ip(request)}", 40, 600)
     with db.tx() as tx:
         room = live_room(tx, code)
@@ -228,7 +237,8 @@ def join_room(code: str, body: JoinRoom, request: Request, _: SignedIn):
                         room["code"], time.time() - VIEWER_ACTIVE)["n"]
         if active >= room["max_viewers"]:
             raise HTTPException(409, "This room is full.")
-        person_id, token = add_person(tx, room["code"], body.display_name, "viewer")
+        person_id, token = add_person(tx, room["code"], body.display_name, "viewer", user)
+        tx.count("join", room["kind"])
     return {"code": room["code"], "id": person_id, "token": token, "role": "viewer", "name": body.display_name,
             "kind": room["kind"]}
 

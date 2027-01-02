@@ -74,7 +74,7 @@ async def main():
                 await page.screenshot(path=f"{SHOTS}/{name}.png")
 
         host = await person()
-        await host.goto(BASE)
+        await host.goto(BASE + "/movies")
         await host.set_input_files("input[type=file]", FILM)
         await host.get_by_label("Your name").fill("Dana")
         await host.get_by_role("button", name="Create room").click()

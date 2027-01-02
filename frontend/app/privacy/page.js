@@ -4,7 +4,7 @@ export const metadata = { title: "Privacy | Scooch and OpenGarage" };
 
 const PARTS = [
   ["What goes through us", "Films, songs, pictures, cameras, microphones and chat travel directly between the people in a room, encrypted. We don't receive, see or store any of it. If two networks refuse a direct connection, a relay may pass the encrypted data along without being able to read it."],
-  ["What we keep", "When you sign in with Google or Yahoo we keep your name, your email address and the account number they give us. While a room is open we keep its name, the names people chose, and a scrambled version of its password. Rooms disappear within 12 hours of the host leaving."],
+  ["What we keep", "When you sign in with Google or Yahoo we keep your name, your email address and the account number they give us. While a room is open we keep its name, the names people chose, and a scrambled version of its password. Rooms disappear within 12 hours of the host leaving. The people who run the site can see that list of open rooms and accounts, and can close a room or block an account."],
   ["What we count", "How many rooms are opened, how many people join, and at what times, as totals. The totals don't say who did what."],
   ["Cookies", "One cookie keeps you signed in for 30 days, and one lasts a few minutes while you sign in. There are no advertising or tracking cookies."],
   ["Other companies", "Google and Yahoo handle sign-in. Songs from YouTube play in YouTube's player, which has YouTube's own rules. The site runs on Vercel, with its database at Neon."],

@@ -1,5 +1,5 @@
 import Landing from "@/components/Landing";
-import { SignedIn } from "@/components/SignIn";
+import { OpenApp, SignedIn, SiteNotice } from "@/components/SignIn";
 
 export const metadata = { title: "Scooch | Watch films together" };
 
@@ -15,7 +15,7 @@ const NOTES = [
 
 export default function Movies() {
   return <>
-    <SignedIn><Landing /></SignedIn>
+    <SignedIn><OpenApp kind="movie"><SiteNotice /><Landing /></OpenApp></SignedIn>
     <section className="mx-auto max-w-6xl px-5 pb-24 pt-8">
       <dl>
         {NOTES.map(([title, text]) => (

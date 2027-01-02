@@ -83,7 +83,7 @@ async def main():
             await page.get_by_role("button", name="Join room").click()
 
         host = await person()
-        await host.goto(BASE)
+        await host.goto(BASE + "/movies")
         await shot(host, "landing")
         await host.get_by_label("Your name").fill("Dana")
         await host.get_by_text("Room options").click()
